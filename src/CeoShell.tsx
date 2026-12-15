@@ -434,6 +434,8 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
     visionWorkers,
     visionSupervisors,
     dbEngine,
+    dbProvider,
+    photoStorage,
     call,
     exportBackupJson,
     importBackupJson,
@@ -570,7 +572,19 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
   };
 
   const engineLabel =
-    dbEngine === "postgres" ? "PostgreSQL (Shared Vault)" : dbEngine === "sqlite" ? "SQLite WAL Database" : "Browser IndexedDB";
+    dbEngine === "device"
+      ? "Browser IndexedDB"
+      : dbProvider === "supabase" && photoStorage === "supabase-storage"
+        ? "Supabase Postgres + Storage"
+        : dbProvider === "supabase"
+          ? "Supabase PostgreSQL"
+          : dbEngine === "postgres" && photoStorage === "supabase-storage"
+            ? "PostgreSQL + Supabase Storage"
+            : dbEngine === "postgres"
+              ? "PostgreSQL (Shared Vault)"
+              : photoStorage === "supabase-storage"
+                ? "SQLite + Supabase Storage"
+                : "SQLite WAL Database";
 
   return (
     <>

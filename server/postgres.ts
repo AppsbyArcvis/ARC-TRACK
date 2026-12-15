@@ -15,6 +15,12 @@ import type {
   VisionSiteCheckin,
   VisionSiteNote,
 } from "../shared/model.ts";
+import {
+  downloadPhotoFromSupabase,
+  isSupabaseStorageConfigured,
+  isSupabaseStorageRef,
+  uploadPhotoToSupabase,
+} from "./supabaseStorage.ts";
 
 export const PG_PHOTO_SENTINEL = "__PG_PHOTO__";
 const PG_MUTATION_LOCK_KEY = 4172026;
@@ -23,7 +29,12 @@ let activePool: pg.Pool | null = null;
 let initPromise: Promise<pg.Pool> | null = null;
 
 function resolveDatabaseUrl(): string {
-  const raw = process.env.DATABASE_URL || process.env.EXTERNAL_DATABASE_URL || process.env.POSTGRES_URL || "";
+  const raw =
+    process.env.DATABASE_URL ||
+    process.env.EXTERNAL_DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.SUPABASE_DB_URL ||
+    "";
   return raw.trim().replace(/^['"]+|['"]+$/g, "").trim();
 }
 
@@ -33,6 +44,33 @@ function extractHostname(rawUrl: string): string {
   } catch {
     return "";
   }
+}
+
+export function isSupabaseDatabase(rawUrl = resolveDatabaseUrl()): boolean {
+  const hostname = extractHostname(rawUrl);
+  return /(^|\.)supabase\.(co|com)$/i.test(hostname);
+}
+
+export function formatPgConnectionError(hostname: string, message: string): string | null {
+  const isInternalRenderHost =
+    /^dpg-[a-z0-9-]+$/i.test(hostname) || /ENOTFOUND\s+dpg-[a-z0-9-]+(?:\s|$)/i.test(message);
+  if (isInternalRenderHost) {
+    const hostLabel = hostname || (/ENOTFOUND\s+(dpg-[a-z0-9-]+)/i.exec(msgHost(message))?.[1] ?? "dpg-...");
+    return `Render Internal Database URL (${hostLabel}) only works inside the same Render account. Copy the External Database URL (ending in .postgres.render.com) from Render → PostgreSQL → Connect → External and set it as DATABASE_URL.`;
+  }
+
+  const isDirectSupabaseIpv6 =
+    /^db\.[a-z0-9-]+\.supabase\.co$/i.test(hostname) ||
+    (/supabase\.co/i.test(message) && /ENETUNREACH|EAI_AGAIN|ETIMEDOUT/i.test(message));
+  if (isDirectSupabaseIpv6) {
+    return `Direct Supabase host (${hostname || "db.<ref>.supabase.co"}) uses IPv6-only on standard plans, which IPv4 hosts like Render/Railway cannot reach on port 5432. Open Supabase Dashboard → Connect → Session Pooler (or Transaction Pooler, ending in .pooler.supabase.com) and set that URL as DATABASE_URL.`;
+  }
+
+  return null;
+}
+
+function msgHost(m: string): string {
+  return m;
 }
 
 function buildCleanConnectionString(rawUrl: string): { connectionString: string; sslMode: string | null } {
@@ -101,20 +139,18 @@ export async function getPgPool(): Promise<pg.Pool> {
 
       await initPgSchema(pool);
       activePool = pool;
-      console.log("[ARC-TRACK] Connected to PostgreSQL relational database");
+      console.log(
+        isSupabaseDatabase(rawUrl)
+          ? "[ARC-TRACK] Connected to Supabase PostgreSQL database"
+          : "[ARC-TRACK] Connected to PostgreSQL relational database",
+      );
       return pool;
     } catch (err) {
       initPromise = null;
       await pool.end().catch(() => {});
       const msg = err instanceof Error ? err.message : String(err);
-      const isInternalRenderHost =
-        /^dpg-[a-z0-9-]+$/i.test(hostname) || /ENOTFOUND\s+dpg-[a-z0-9-]+(?:\s|$)/i.test(msg);
-      if (isInternalRenderHost) {
-        const hostLabel = hostname || (/ENOTFOUND\s+(dpg-[a-z0-9-]+)/i.exec(msg)?.[1] ?? "dpg-...");
-        throw new Error(
-          `Render Internal Database URL (${hostLabel}) only works inside the same Render account. Copy the External Database URL (ending in .postgres.render.com) from Render → PostgreSQL → Connect → External and set it as DATABASE_URL.`,
-        );
-      }
+      const formatted = formatPgConnectionError(hostname, msg);
+      if (formatted) throw new Error(formatted);
       throw err;
     }
   })();
@@ -241,6 +277,39 @@ async function initPgSchema(pool: pg.Pool) {
       data TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE at_settings ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_core_workers ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_core_attendance ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_core_journals ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_core_requests ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_people ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_attendance ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_overtime ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_finance ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_notes ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_checkins ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_releases ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_sessions ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_photos ENABLE ROW LEVEL SECURITY;
+
+    DO $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        REVOKE ALL ON TABLE
+          at_settings, at_core_workers, at_core_attendance, at_core_journals, at_core_requests,
+          at_vision_people, at_vision_attendance, at_vision_overtime, at_vision_finance,
+          at_vision_notes, at_vision_checkins, at_vision_releases, at_sessions, at_photos
+        FROM anon;
+      END IF;
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        REVOKE ALL ON TABLE
+          at_settings, at_core_workers, at_core_attendance, at_core_journals, at_core_requests,
+          at_vision_people, at_vision_attendance, at_vision_overtime, at_vision_finance,
+          at_vision_notes, at_vision_checkins, at_vision_releases, at_sessions, at_photos
+        FROM authenticated;
+      END IF;
+    END $$;
   `);
 }
 
@@ -316,8 +385,33 @@ export async function pgLoadState(includePhotos = false, client?: Queryable): Pr
   next.visionReleases = vrRes.rows.map((r) => parseJsonRow<VisionPayrollRelease>(r.data));
   next.sessions = sessRes.rows.map((r) => parseJsonRow<StoredSession>(r.data));
 
+  const storageRefsToHydrate: [string, string][] = [];
   for (const row of photosRes.rows) {
-    next.photos[String(row.id)] = includePhotos ? String(row.data) : PG_PHOTO_SENTINEL;
+    const id = String(row.id);
+    if (!includePhotos) {
+      next.photos[id] = PG_PHOTO_SENTINEL;
+    } else {
+      const raw = String(row.data);
+      if (isSupabaseStorageRef(raw)) {
+        storageRefsToHydrate.push([id, raw]);
+      } else {
+        next.photos[id] = raw;
+      }
+    }
+  }
+
+  for (let i = 0; i < storageRefsToHydrate.length; i += 8) {
+    const batch = storageRefsToHydrate.slice(i, i + 8);
+    await Promise.all(
+      batch.map(async ([id, ref]) => {
+        try {
+          const dataUrl = await downloadPhotoFromSupabase(ref);
+          if (dataUrl) next.photos[id] = dataUrl;
+        } catch (err) {
+          console.warn(`[ARC-TRACK] Failed to hydrate photo ${id}:`, err instanceof Error ? err.message : String(err));
+        }
+      }),
+    );
   }
 
   return next;
@@ -337,10 +431,16 @@ export async function pgGetAuthorizedPhoto(
   const pool = await getPgPool();
   const res = await pool.query("SELECT data FROM at_photos WHERE id = $1 LIMIT 1", [id]);
   if (res.rows.length === 0) return { status: 404, error: "Photo not found" };
-  return { status: 200, data: String(res.rows[0].data) };
+  const raw = String(res.rows[0].data);
+  if (isSupabaseStorageRef(raw)) {
+    const downloaded = await downloadPhotoFromSupabase(raw);
+    if (!downloaded) return { status: 404, error: "Photo not found" };
+    return { status: 200, data: downloaded };
+  }
+  return { status: 200, data: raw };
 }
 
-export async function pgPersistState(client: pg.PoolClient, state: EngineState): Promise<void> {
+export async function pgPersistState(client: pg.PoolClient, state: EngineState): Promise<{ deletedStorageRefs: string[] }> {
   await client.query(
     `INSERT INTO at_settings (id, initialized, revision, settings_json, ceo_json, ceo_pin_hash, ceo_salt, updated_at)
      VALUES (1, $1, $2, $3::jsonb, $4::jsonb, $5, $6, NOW())
@@ -610,11 +710,45 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  const deletedStorageRefs: string[] = [];
   const photoIds = Object.keys(state.photos);
-  await pruneMissing("at_photos", photoIds);
+  const prunedRes =
+    photoIds.length === 0
+      ? await client.query<{ data: string }>("DELETE FROM at_photos RETURNING data")
+      : await client.query<{ data: string }>("DELETE FROM at_photos WHERE NOT (id = ANY($1::text[])) RETURNING data", [photoIds]);
+  for (const row of prunedRes.rows) {
+    if (isSupabaseStorageRef(row.data)) deletedStorageRefs.push(String(row.data));
+  }
+
   const newPhotos = Object.entries(state.photos).filter(([, data]) => Boolean(data && data !== PG_PHOTO_SENTINEL));
-  for (let i = 0; i < newPhotos.length; i += 10) {
-    const chunk = newPhotos.slice(i, i + 10);
+  const resolvedPhotos: [string, string][] = [];
+  if (isSupabaseStorageConfigured()) {
+    for (let i = 0; i < newPhotos.length; i += 5) {
+      const batch = newPhotos.slice(i, i + 5);
+      const uploaded = await Promise.all(
+        batch.map(async ([id, data]): Promise<[string, string]> => {
+          if (isSupabaseStorageRef(data)) return [id, data];
+          try {
+            const ref = await uploadPhotoToSupabase(id, data);
+            state.photos[id] = ref;
+            return [id, ref];
+          } catch (err) {
+            console.warn(
+              `[ARC-TRACK] Supabase Storage upload failed for ${id}, keeping inline fallback:`,
+              err instanceof Error ? err.message : String(err),
+            );
+            return [id, data];
+          }
+        }),
+      );
+      resolvedPhotos.push(...uploaded);
+    }
+  } else {
+    resolvedPhotos.push(...newPhotos);
+  }
+
+  for (let i = 0; i < resolvedPhotos.length; i += 10) {
+    const chunk = resolvedPhotos.slice(i, i + 10);
     await client.query(
       `INSERT INTO at_photos (id, data)
        SELECT u.id, u.data
@@ -623,6 +757,8 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
       [chunk.map(([id]) => id), chunk.map(([, data]) => data)],
     );
   }
+
+  return { deletedStorageRefs };
 }
 
 /** Runs a PostgreSQL read-modify-write cycle serialized under a transaction-scoped advisory lock. */

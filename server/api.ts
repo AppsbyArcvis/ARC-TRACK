@@ -5,7 +5,7 @@ import { HttpError } from "../shared/engine.ts";
 import type { EngineCrypto } from "../shared/engine.ts";
 import { generateBadgeSecret, generateSessionToken, hashSecret, verifySecret } from "./auth.ts";
 import { generateAppIconPng } from "./icons.ts";
-import { activeEngineName, executeEngineRequest, loadAuthorizedPhoto } from "./storage.ts";
+import { activeDbProvider, activeEngineName, activePhotoStorage, executeEngineRequest, loadAuthorizedPhoto } from "./storage.ts";
 
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
 
@@ -99,7 +99,12 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
   try {
     const engine = activeEngineName();
     if (method === "GET" && pathname === "/api/health") {
-      sendJson(res, 200, { ok: true, engine });
+      sendJson(res, 200, {
+        ok: true,
+        engine,
+        provider: activeDbProvider(),
+        photoStorage: activePhotoStorage(),
+      });
       return true;
     }
 

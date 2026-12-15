@@ -16,14 +16,23 @@ const TOKEN_KEY = "arc-track-session-token";
 const WORKSPACE_KEY = "arc-track-ceo-workspace";
 
 export type DbEngine = "postgres" | "sqlite" | "device";
+export type DbProvider = "supabase" | "postgres" | "sqlite" | "device";
+export type PhotoStorage = "supabase-storage" | "database" | "device";
 export type CeoWorkspace = "all" | "core" | "vision";
 
 let useLocalEngine: boolean | null = null;
 let detectedServerEngine: DbEngine = "sqlite";
+let detectedProvider: DbProvider = "sqlite";
+let detectedPhotoStorage: PhotoStorage = "database";
 
-async function detectEngine(): Promise<{ local: boolean; engine: DbEngine }> {
+async function detectEngine(): Promise<{ local: boolean; engine: DbEngine; provider: DbProvider; photoStorage: PhotoStorage }> {
   if (useLocalEngine !== null) {
-    return { local: useLocalEngine, engine: useLocalEngine ? "device" : detectedServerEngine };
+    return {
+      local: useLocalEngine,
+      engine: useLocalEngine ? "device" : detectedServerEngine,
+      provider: useLocalEngine ? "device" : detectedProvider,
+      photoStorage: useLocalEngine ? "device" : detectedPhotoStorage,
+    };
   }
   try {
     const probe = await fetch("/api/health", { cache: "no-store" });
@@ -32,14 +41,30 @@ async function detectEngine(): Promise<{ local: boolean; engine: DbEngine }> {
     if (json?.ok) {
       useLocalEngine = false;
       detectedServerEngine = json.engine === "postgres" ? "postgres" : "sqlite";
-      return { local: false, engine: detectedServerEngine };
+      detectedProvider =
+        json.provider === "supabase"
+          ? "supabase"
+          : json.provider === "postgres"
+            ? "postgres"
+            : json.engine === "postgres"
+              ? "postgres"
+              : "sqlite";
+      detectedPhotoStorage = json.photoStorage === "supabase-storage" ? "supabase-storage" : "database";
+      return {
+        local: false,
+        engine: detectedServerEngine,
+        provider: detectedProvider,
+        photoStorage: detectedPhotoStorage,
+      };
     }
   } catch {
     // static browser fallback
   }
   useLocalEngine = true;
   detectedServerEngine = "device";
-  return { local: true, engine: "device" };
+  detectedProvider = "device";
+  detectedPhotoStorage = "device";
+  return { local: true, engine: "device", provider: "device", photoStorage: "device" };
 }
 
 async function apiFetch<T>(path: string, opts: RequestInit = {}): Promise<T> {
@@ -74,6 +99,8 @@ type Method = "POST" | "PUT" | "PATCH" | "DELETE";
 
 interface Store extends Bootstrap {
   dbEngine: DbEngine;
+  dbProvider: DbProvider;
+  photoStorage: PhotoStorage;
   loading: boolean;
   error: string | null;
   ceoWorkspace: CeoWorkspace;
@@ -102,6 +129,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<Bootstrap>(EMPTY);
   const [dbEngine, setDbEngine] = useState<DbEngine>("sqlite");
+  const [dbProvider, setDbProvider] = useState<DbProvider>("sqlite");
+  const [photoStorage, setPhotoStorage] = useState<PhotoStorage>("database");
   const [ceoWorkspace, setCeoWorkspaceState] = useState<CeoWorkspace>(() => {
     const saved = typeof localStorage !== "undefined" ? localStorage.getItem(WORKSPACE_KEY) : null;
     return saved === "core" || saved === "vision" || saved === "all" ? saved : "all";
@@ -155,8 +184,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       setError(null);
-      const { engine } = await detectEngine();
+      const { engine, provider, photoStorage: ps } = await detectEngine();
       setDbEngine(engine);
+      setDbProvider(provider);
+      setPhotoStorage(ps);
       let boot = await apiFetch<Bootstrap>("/api/bootstrap");
 
       if (boot.engine !== "postgres") {
@@ -288,6 +319,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       ...data,
       dbEngine: data.engine ?? dbEngine,
+      dbProvider,
+      photoStorage,
       loading,
       error,
       ceoWorkspace,
@@ -329,7 +362,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       importBackupJson,
       factoryReset,
     };
-  }, [data, dbEngine, loading, error, ceoWorkspace, setCeoWorkspace, refresh, apply, exportBackupJson, importBackupJson, factoryReset]);
+  }, [data, dbEngine, dbProvider, photoStorage, loading, error, ceoWorkspace, setCeoWorkspace, refresh, apply, exportBackupJson, importBackupJson, factoryReset]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -2,6 +2,7 @@ services:
   - type: web
     name: arc-track
     runtime: docker
+    region: singapore
     plan: free
     healthCheckPath: /api/health
     envVars:
@@ -11,3 +12,9 @@ services:
         value: "8443"
       - key: DATABASE_URL
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: arc-track-photos

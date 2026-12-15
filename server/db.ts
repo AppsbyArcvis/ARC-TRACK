@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { COLLECTIONS, emptyState } from "../shared/engine.ts";
 import type { EngineState } from "../shared/engine.ts";
+import { isSupabaseStorageRef } from "./supabaseStorage.ts";
 
 /**
  * SQLite persistence for the unified ARC-TRACK engine state.
@@ -152,8 +153,9 @@ export function getSqlitePhoto(id: string): string | null {
 }
 
 /** Atomically persists and promotes a mutated state to the SQLite singleton. */
-export function commitSqliteState(s: EngineState) {
+export function commitSqliteState(s: EngineState): { deletedStorageRefs: string[] } {
   const conn = open();
+  const deletedStorageRefs: string[] = [];
   conn.exec("BEGIN;");
   try {
     const meta = metaJson(s);
@@ -191,14 +193,20 @@ export function commitSqliteState(s: EngineState) {
       addPhoto.run(id, data);
       savedPhotos.add(id);
     }
+    const getPhotoData = conn.prepare("SELECT data FROM photos WHERE id = ?");
     const delPhoto = conn.prepare("DELETE FROM photos WHERE id = ?");
     for (const id of [...savedPhotos]) {
       if (id in s.photos) continue;
+      const row = getPhotoData.get(id) as { data?: string } | undefined;
+      if (row?.data && isSupabaseStorageRef(row.data)) {
+        deletedStorageRefs.push(row.data);
+      }
       delPhoto.run(id);
       savedPhotos.delete(id);
     }
     conn.exec("COMMIT;");
     state = s;
+    return { deletedStorageRefs };
   } catch (err) {
     conn.exec("ROLLBACK;");
     throw err;
