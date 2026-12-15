@@ -1,0 +1,142 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette derived from the Arcvis brand mark: mauve gray, clay, gold, plum and ink outline (no pure white). */
+@theme inline {
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --color-desk: var(--desk);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fg: var(--fg);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-hero: var(--hero);
+  --color-on-hero: var(--on-hero);
+  --color-on-accent: var(--on-accent);
+  --color-gold: var(--gold);
+  --color-clay: var(--clay);
+  --color-mauve: var(--mauve);
+  --color-plum: var(--plum);
+  --color-absent: var(--absent);
+  --color-gold-ink: var(--gold-ink);
+  --color-clay-ink: var(--clay-ink);
+  --color-mauve-ink: var(--mauve-ink);
+  --color-absent-ink: var(--absent-ink);
+}
+
+:root {
+  --gold: #e0aa62;
+  --clay: #b87153;
+  --mauve: #827985;
+  --plum: #2e1a28;
+  --desk: #cdbfac;
+  --bg: #e9dfd1;
+  --surface: #f7f0e6;
+  --fg: #1c1017;
+  --line: #cdbdaa;
+  --muted: #6a5d64;
+  --hero: #2e1a28;
+  --on-hero: #f6ebdc;
+  --on-accent: #1c1017;
+  --absent: #6b3550;
+  --gold-ink: #7a4c0f;
+  --clay-ink: #87391b;
+  --mauve-ink: #4b4251;
+  --absent-ink: #6b3550;
+  --role-exec: #4a2c40;
+  --logo-outline: #0a0806;
+  --logo-line: #2e1a28;
+  color-scheme: light;
+}
+
+.dark {
+  --desk: #050304;
+  --bg: #0d080b;
+  --surface: #211820;
+  --fg: #f7ede0;
+  --line: #3e3039;
+  --muted: #b5a8ae;
+  --hero: #3a2532;
+  --on-hero: #f7ede0;
+  --on-accent: #1c1017;
+  --absent: #c48aad;
+  --gold-ink: #f0c98f;
+  --clay-ink: #eaa98a;
+  --mauve-ink: #d3cad6;
+  --absent-ink: #e3b3cf;
+  --role-exec: #8a5c7d;
+  --logo-outline: #f7ede0;
+  --logo-line: #b5a8ae;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-desk font-sans text-fg;
+  }
+  input,
+  textarea,
+  select {
+    @apply outline-none;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes scanline {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(var(--scan-distance, 220px)); }
+  100% { transform: translateY(0); }
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes drift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+.anim-sheet { animation: sheet-up 320ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.anim-fade { animation: fade-in 220ms ease-out; }
+.anim-rise { animation: rise 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.anim-scan { animation: scanline 2.4s ease-in-out infinite; }
+.anim-drift { background-size: 300% 300%; animation: drift 9s ease infinite; }
+.anim-pulse-ring { animation: pulse-ring 1.8s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet, .anim-fade, .anim-rise, .anim-scan, .anim-drift, .anim-pulse-ring { animation: none; }
+}
