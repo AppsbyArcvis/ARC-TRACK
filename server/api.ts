@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import zlib from "node:zlib";
 import { HttpError } from "../shared/engine.ts";
 import type { EngineCrypto } from "../shared/engine.ts";
 import { generateBadgeSecret, generateSessionToken, hashSecret, verifySecret } from "./auth.ts";
@@ -8,6 +9,7 @@ import { generateAppIconPng } from "./icons.ts";
 import { activeDbProvider, activeEngineName, activePhotoStorage, executeEngineRequest, loadAuthorizedPhoto } from "./storage.ts";
 
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
+const MIN_COMPRESS_BYTES = 1024;
 
 const nodeCrypto: EngineCrypto = {
   hash: async (secret) => hashSecret(secret),
@@ -16,9 +18,46 @@ const nodeCrypto: EngineCrypto = {
   badge: generateBadgeSecret,
 };
 
-function sendJson(res: ServerResponse, status: number, payload: unknown) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-  res.end(JSON.stringify(payload));
+function pickEncoding(req: IncomingMessage): "br" | "gzip" | null {
+  const accept = String(req.headers["accept-encoding"] || "").toLowerCase();
+  if (accept.includes("br")) return "br";
+  if (accept.includes("gzip")) return "gzip";
+  return null;
+}
+
+function sendJson(req: IncomingMessage, res: ServerResponse, status: number, payload: unknown) {
+  const raw = Buffer.from(JSON.stringify(payload), "utf-8");
+  const enc = raw.length >= MIN_COMPRESS_BYTES ? pickEncoding(req) : null;
+  if (enc === "br") {
+    const out = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } });
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Encoding": "br",
+      "Content-Length": out.length,
+      Vary: "Accept-Encoding",
+    });
+    res.end(out);
+    return;
+  }
+  if (enc === "gzip") {
+    const out = zlib.gzipSync(raw, { level: 6 });
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Encoding": "gzip",
+      "Content-Length": out.length,
+      Vary: "Accept-Encoding",
+    });
+    res.end(out);
+    return;
+  }
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Length": raw.length,
+  });
+  res.end(raw);
 }
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -59,12 +98,14 @@ const READ_ONLY_POST_PATHS = new Set([
 ]);
 
 /** Serves generated PWA icons and the on-device face recognition model weights. */
-export function servePwaOrModelAsset(reqUrl: string, res: ServerResponse): boolean {
-  const pathname = reqUrl.split("?")[0];
+export function servePwaOrModelAsset(req: IncomingMessage, res: ServerResponse): boolean {
+  const rawUrl = req.url || "/";
+  const pathname = rawUrl.split("?")[0];
   if (pathname.endsWith("/icon-192.png") || pathname.endsWith("/icon-512.png")) {
     const png = generateAppIconPng(pathname.includes("192") ? 192 : 512);
-    res.writeHead(200, { "Content-Type": "image/png", "Content-Length": png.length, "Cache-Control": "public, max-age=86400" });
-    res.end(png);
+    res.writeHead(200, { "Content-Type": "image/png", "Content-Length": png.length, "Cache-Control": "public, max-age=604800" });
+    if (req.method === "HEAD") res.end();
+    else res.end(png);
     return true;
   }
   if (!pathname.startsWith("/face-models/")) return false;
@@ -74,23 +115,59 @@ export function servePwaOrModelAsset(reqUrl: string, res: ServerResponse): boole
     res.end("Bad file name");
     return true;
   }
-  const fullPath = path.join(path.resolve(process.cwd(), "node_modules/@vladmandic/face-api/model"), filename);
+  const nodeModelPath = path.join(path.resolve(process.cwd(), "node_modules/@vladmandic/face-api/model"), filename);
+  const distModelPath = path.join(path.resolve(process.cwd(), "dist/face-models"), filename);
+  const fullPath = fs.existsSync(nodeModelPath) ? nodeModelPath : distModelPath;
   if (!fs.existsSync(fullPath)) {
     res.writeHead(404);
     res.end("Model asset not found");
     return true;
   }
-  res.writeHead(200, {
-    "Content-Type": filename.endsWith(".json") ? "application/json" : "application/octet-stream",
-    "Cache-Control": "public, max-age=86400",
-  });
-  fs.createReadStream(fullPath).pipe(res);
+  const stat = fs.statSync(fullPath);
+  const etag = `W/"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`;
+  const cacheControl = "public, max-age=31536000, immutable";
+  if (req.headers["if-none-match"] === etag) {
+    res.writeHead(304, { ETag: etag, "Cache-Control": cacheControl, Vary: "Accept-Encoding" });
+    res.end();
+    return true;
+  }
+  const isJson = filename.endsWith(".json");
+  const enc = isJson && stat.size >= MIN_COMPRESS_BYTES ? pickEncoding(req) : null;
+  const headers: Record<string, string | number> = {
+    "Content-Type": isJson ? "application/json; charset=utf-8" : "application/octet-stream",
+    "Cache-Control": cacheControl,
+    ETag: etag,
+    Vary: "Accept-Encoding",
+  };
+  if (req.method === "HEAD") {
+    if (enc) headers["Content-Encoding"] = enc;
+    else headers["Content-Length"] = stat.size;
+    res.writeHead(200, headers);
+    res.end();
+    return true;
+  }
+  const stream = fs.createReadStream(fullPath);
+  if (enc === "br") {
+    headers["Content-Encoding"] = "br";
+    res.writeHead(200, headers);
+    stream.pipe(zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })).pipe(res);
+    return true;
+  }
+  if (enc === "gzip") {
+    headers["Content-Encoding"] = "gzip";
+    res.writeHead(200, headers);
+    stream.pipe(zlib.createGzip({ level: 6 })).pipe(res);
+    return true;
+  }
+  headers["Content-Length"] = stat.size;
+  res.writeHead(200, headers);
+  stream.pipe(res);
   return true;
 }
 
 export async function handleApiRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   const rawUrl = req.url || "/";
-  if (servePwaOrModelAsset(rawUrl, res)) return true;
+  if (servePwaOrModelAsset(req, res)) return true;
   const url = new URL(rawUrl, "http://localhost");
   const pathname = url.pathname;
   if (!pathname.startsWith("/api/")) return false;
@@ -98,8 +175,13 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
 
   try {
     const engine = activeEngineName();
-    if (method === "GET" && pathname === "/api/health") {
-      sendJson(res, 200, {
+    if ((method === "GET" || method === "HEAD") && pathname === "/api/health") {
+      if (method === "HEAD") {
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        res.end();
+        return true;
+      }
+      sendJson(req, res, 200, {
         ok: true,
         engine,
         provider: activeDbProvider(),
@@ -113,10 +195,10 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     if (method === "GET" && photoMatch) {
       const photoRes = await loadAuthorizedPhoto(photoMatch[1], token);
       if (photoRes.status !== 200) {
-        sendJson(res, photoRes.status, { error: photoRes.error || "Photo error" });
+        sendJson(req, res, photoRes.status, { error: photoRes.error || "Photo error" });
         return true;
       }
-      sendJson(res, 200, { data: photoRes.data });
+      sendJson(req, res, 200, { data: photoRes.data });
       return true;
     }
 
@@ -132,13 +214,13 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       nodeCrypto,
       { readOnly, includePhotos },
     );
-    sendJson(res, result.status, result.body);
+    sendJson(req, res, result.status, result.body);
   } catch (err) {
     if (err instanceof HttpError) {
-      sendJson(res, err.status, { error: err.message });
+      sendJson(req, res, err.status, { error: err.message });
     } else {
       console.error("[ARC-TRACK API]", err);
-      sendJson(res, 500, { error: err instanceof Error ? err.message : "Internal server error" });
+      sendJson(req, res, 500, { error: err instanceof Error ? err.message : "Internal server error" });
     }
   }
   return true;
