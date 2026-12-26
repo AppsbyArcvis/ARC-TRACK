@@ -139,6 +139,8 @@ export function cloneSqliteStateForMutation(): EngineState {
     visionNotes: structuredClone(s.visionNotes),
     visionCheckins: structuredClone(s.visionCheckins),
     visionReleases: structuredClone(s.visionReleases),
+    visionBom: structuredClone(s.visionBom),
+    visionReceipts: structuredClone(s.visionReceipts),
     sessions: structuredClone(s.sessions),
     photos: { ...s.photos },
   };

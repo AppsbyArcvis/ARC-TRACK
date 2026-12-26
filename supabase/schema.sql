@@ -107,6 +107,23 @@ CREATE TABLE IF NOT EXISTS at_vision_releases (
   data JSONB NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS at_vision_bom (
+  id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_at_vision_bom_site ON at_vision_bom(site_id);
+
+CREATE TABLE IF NOT EXISTS at_vision_receipts (
+  id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_at_vision_receipts_site ON at_vision_receipts(site_id);
+
 CREATE TABLE IF NOT EXISTS at_sessions (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL,
@@ -134,6 +151,8 @@ ALTER TABLE at_vision_finance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE at_vision_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE at_vision_checkins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE at_vision_releases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE at_vision_bom ENABLE ROW LEVEL SECURITY;
+ALTER TABLE at_vision_receipts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE at_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE at_photos ENABLE ROW LEVEL SECURITY;
 
@@ -143,14 +162,16 @@ BEGIN
     REVOKE ALL ON TABLE
       at_settings, at_core_workers, at_core_attendance, at_core_journals, at_core_requests,
       at_vision_people, at_vision_attendance, at_vision_overtime, at_vision_finance,
-      at_vision_notes, at_vision_checkins, at_vision_releases, at_sessions, at_photos
+      at_vision_notes, at_vision_checkins, at_vision_releases, at_vision_bom, at_vision_receipts,
+      at_sessions, at_photos
     FROM anon;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
     REVOKE ALL ON TABLE
       at_settings, at_core_workers, at_core_attendance, at_core_journals, at_core_requests,
       at_vision_people, at_vision_attendance, at_vision_overtime, at_vision_finance,
-      at_vision_notes, at_vision_checkins, at_vision_releases, at_sessions, at_photos
+      at_vision_notes, at_vision_checkins, at_vision_releases, at_vision_bom, at_vision_receipts,
+      at_sessions, at_photos
     FROM authenticated;
   END IF;
 END $$;

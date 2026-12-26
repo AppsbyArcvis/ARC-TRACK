@@ -51,11 +51,12 @@ import {
   StatusChip,
 } from "../ui";
 import { OvertimeCard } from "./SupervisorApp";
+import { BudgetAlertBanner } from "./VisionBudget";
 
 export function VisionOverview({
   onNavigate,
 }: {
-  onNavigate: (tab: "tracker" | "requests" | "payroll" | "sites") => void;
+  onNavigate: (tab: "tracker" | "requests" | "payroll" | "sites" | "budget") => void;
 }) {
   const { vision, visionWorkers, visionSupervisors, visionPeopleById, settings } = useStore();
   const today = todayKey();
@@ -91,6 +92,8 @@ export function VisionOverview({
   return (
     <>
       <PageTitle kicker={`ARC-VISION · ${settings.companyName}`} title="Field & Payroll Overview" showMobileLogo />
+
+      <BudgetAlertBanner onOpenBudget={() => onNavigate("budget")} compact />
 
       <div className="grid gap-3 md:grid-cols-[1.2fr_1fr]">
         <Card className="flex items-center gap-5 p-5">

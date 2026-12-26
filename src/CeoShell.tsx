@@ -12,6 +12,7 @@ import {
   KeyRound,
   LayoutDashboard,
   QrCode,
+  Receipt,
   RotateCcw,
   ScanFace,
   Settings as SettingsIcon,
@@ -65,12 +66,13 @@ import {
   VisionRequests,
   VisionTracker,
 } from "./vision/VisionCeoViews";
+import { BudgetAlertBanner, useSiteBudgetSummaries, VisionBudgetTab } from "./vision/VisionBudget";
 import { PayrollTab } from "./vision/VisionPayroll";
 import { VisionSitesTab, VisionWorkersTab } from "./vision/VisionPeople";
 
 type AllTab = "home" | "approvals" | "settings";
 type CoreTab = "overview" | "workers" | "tracking" | "requests" | "reports" | "settings";
-type VisionTab = "overview" | "tracker" | "workers" | "sites" | "requests" | "payroll" | "settings";
+type VisionTab = "overview" | "tracker" | "workers" | "sites" | "budget" | "requests" | "payroll" | "settings";
 
 export function CeoShell() {
   const {
@@ -94,6 +96,7 @@ export function CeoShell() {
   const visionFinPending = vision.finance.filter((f) => f.status === "pending").length;
   const visionPending = visionOtPending + visionFinPending;
   const totalPending = corePending + visionPending;
+  const { alerts: budgetAlerts } = useSiteBudgetSummaries();
 
   const navConfig = (() => {
     if (ceoWorkspace === "all") {
@@ -120,6 +123,7 @@ export function CeoShell() {
       { key: "tracker", label: "Tracker", icon: Activity },
       { key: "workers", label: "Crew", icon: Users },
       { key: "sites", label: "Sites", icon: Building2 },
+      { key: "budget", label: "Budget & BOM", shortLabel: "Budget", icon: Receipt, badge: budgetAlerts.length || undefined },
       { key: "requests", label: "Requests", shortLabel: "Inbox", icon: CalendarClock, badge: visionPending || undefined },
       { key: "payroll", label: "Payroll", icon: Wallet },
       { key: "settings", label: "Settings", icon: SettingsIcon },
@@ -210,6 +214,7 @@ export function CeoShell() {
         {ceoWorkspace === "vision" && visionTab === "tracker" && <VisionTracker />}
         {ceoWorkspace === "vision" && visionTab === "workers" && <VisionWorkersTab />}
         {ceoWorkspace === "vision" && visionTab === "sites" && <VisionSitesTab />}
+        {ceoWorkspace === "vision" && visionTab === "budget" && <VisionBudgetTab />}
         {ceoWorkspace === "vision" && visionTab === "requests" && <VisionRequests />}
         {ceoWorkspace === "vision" && visionTab === "payroll" && (
           <PayrollTab workers={vision.people} supervisors={visionSupervisors} siteFilter />
@@ -254,6 +259,8 @@ function CombinedHome({
   return (
     <>
       <PageTitle kicker={`Single Sign-On · ${settings.companyName}`} title="Executive Command Center" showMobileLogo />
+
+      <BudgetAlertBanner onOpenBudget={() => onJumpVision("budget")} compact />
 
       {ceoWorker && (
         <Card dark className="mb-4 flex flex-wrap items-center justify-between gap-4 border-0 p-5">
@@ -342,6 +349,9 @@ function CombinedHome({
             <PrimaryButton tone="gold" className="flex-1 py-2.5 text-[13px]" onClick={() => onJumpVision("overview")}>
               Open ARC-VISION
             </PrimaryButton>
+            <button type="button" onClick={() => onJumpVision("budget")} className="rounded-full bg-fg/[0.06] px-4 py-2.5 text-[12px] font-semibold hover:bg-fg/10">
+              Budget &amp; BOM
+            </button>
             <button type="button" onClick={() => onJumpVision("payroll")} className="rounded-full bg-fg/[0.06] px-4 py-2.5 text-[12px] font-semibold hover:bg-fg/10">
               Payroll Sheet
             </button>

@@ -92,7 +92,7 @@ const EMPTY: Bootstrap = {
   session: null,
   ceo: null,
   core: { workers: [], attendance: [], journals: [], requests: [] },
-  vision: { people: [], attendance: [], overtime: [], finance: [], notes: [], checkins: [], releases: [] },
+  vision: { people: [], attendance: [], overtime: [], finance: [], notes: [], checkins: [], releases: [], bom: [], receipts: [] },
 };
 
 type Method = "POST" | "PUT" | "PATCH" | "DELETE";

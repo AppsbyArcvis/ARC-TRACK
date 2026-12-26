@@ -9,9 +9,11 @@ import type {
   CoreWorker,
   StoredVisionPerson,
   VisionAttendance,
+  VisionBomItem,
   VisionFinanceRequest,
   VisionOvertime,
   VisionPayrollRelease,
+  VisionReceipt,
   VisionSiteCheckin,
   VisionSiteNote,
 } from "../shared/model.ts";
@@ -264,6 +266,23 @@ async function initPgSchema(pool: pg.Pool) {
       data JSONB NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS at_vision_bom (
+      id TEXT PRIMARY KEY,
+      site_id TEXT NOT NULL,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_at_vision_bom_site ON at_vision_bom(site_id);
+
+    CREATE TABLE IF NOT EXISTS at_vision_receipts (
+      id TEXT PRIMARY KEY,
+      site_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT '',
+      data JSONB NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_at_vision_receipts_site ON at_vision_receipts(site_id);
+
     CREATE TABLE IF NOT EXISTS at_sessions (
       id TEXT PRIMARY KEY,
       kind TEXT NOT NULL,
@@ -290,6 +309,8 @@ async function initPgSchema(pool: pg.Pool) {
     ALTER TABLE at_vision_notes ENABLE ROW LEVEL SECURITY;
     ALTER TABLE at_vision_checkins ENABLE ROW LEVEL SECURITY;
     ALTER TABLE at_vision_releases ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_bom ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE at_vision_receipts ENABLE ROW LEVEL SECURITY;
     ALTER TABLE at_sessions ENABLE ROW LEVEL SECURITY;
     ALTER TABLE at_photos ENABLE ROW LEVEL SECURITY;
 
@@ -299,14 +320,16 @@ async function initPgSchema(pool: pg.Pool) {
         REVOKE ALL ON TABLE
           at_settings, at_core_workers, at_core_attendance, at_core_journals, at_core_requests,
           at_vision_people, at_vision_attendance, at_vision_overtime, at_vision_finance,
-          at_vision_notes, at_vision_checkins, at_vision_releases, at_sessions, at_photos
+          at_vision_notes, at_vision_checkins, at_vision_releases, at_vision_bom, at_vision_receipts,
+          at_sessions, at_photos
         FROM anon;
       END IF;
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
         REVOKE ALL ON TABLE
           at_settings, at_core_workers, at_core_attendance, at_core_journals, at_core_requests,
           at_vision_people, at_vision_attendance, at_vision_overtime, at_vision_finance,
-          at_vision_notes, at_vision_checkins, at_vision_releases, at_sessions, at_photos
+          at_vision_notes, at_vision_checkins, at_vision_releases, at_vision_bom, at_vision_receipts,
+          at_sessions, at_photos
         FROM authenticated;
       END IF;
     END $$;
@@ -336,6 +359,8 @@ export async function pgLoadState(includePhotos = false, client?: Queryable): Pr
     vnRes,
     vcRes,
     vrRes,
+    vbRes,
+    vrcRes,
     sessRes,
     photosRes,
   ] = await Promise.all([
@@ -351,6 +376,8 @@ export async function pgLoadState(includePhotos = false, client?: Queryable): Pr
     q.query("SELECT data FROM at_vision_notes ORDER BY created_at DESC"),
     q.query("SELECT data FROM at_vision_checkins"),
     q.query("SELECT data FROM at_vision_releases"),
+    q.query("SELECT data FROM at_vision_bom ORDER BY id ASC"),
+    q.query("SELECT data FROM at_vision_receipts ORDER BY created_at DESC"),
     q.query("SELECT data FROM at_sessions"),
     includePhotos ? q.query("SELECT id, data FROM at_photos") : q.query("SELECT id FROM at_photos"),
   ]);
@@ -383,6 +410,10 @@ export async function pgLoadState(includePhotos = false, client?: Queryable): Pr
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   next.visionCheckins = vcRes.rows.map((r) => parseJsonRow<VisionSiteCheckin>(r.data));
   next.visionReleases = vrRes.rows.map((r) => parseJsonRow<VisionPayrollRelease>(r.data));
+  next.visionBom = vbRes.rows.map((r) => parseJsonRow<VisionBomItem>(r.data));
+  next.visionReceipts = vrcRes.rows
+    .map((r) => parseJsonRow<VisionReceipt>(r.data))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   next.sessions = sessRes.rows.map((r) => parseJsonRow<StoredSession>(r.data));
 
   const storageRefsToHydrate: [string, string][] = [];
@@ -685,6 +716,45 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
         state.visionReleases.map((r) => r.id),
         state.visionReleases.map((r) => r.weekEnd),
         state.visionReleases.map((r) => JSON.stringify(r)),
+      ],
+    );
+  }
+
+  await pruneMissing("at_vision_bom", state.visionBom.map((b) => b.id));
+  if (state.visionBom.length > 0) {
+    await client.query(
+      `INSERT INTO at_vision_bom (id, site_id, data, updated_at)
+       SELECT u.id, u.site_id, u.data::jsonb, NOW()
+       FROM UNNEST($1::text[], $2::text[], $3::text[]) AS u(id, site_id, data)
+       ON CONFLICT (id) DO UPDATE SET
+         site_id = EXCLUDED.site_id,
+         data = EXCLUDED.data,
+         updated_at = NOW()`,
+      [
+        state.visionBom.map((b) => b.id),
+        state.visionBom.map((b) => b.siteId),
+        state.visionBom.map((b) => JSON.stringify(b)),
+      ],
+    );
+  }
+
+  await pruneMissing("at_vision_receipts", state.visionReceipts.map((r) => r.id));
+  if (state.visionReceipts.length > 0) {
+    await client.query(
+      `INSERT INTO at_vision_receipts (id, site_id, date, created_at, data)
+       SELECT u.id, u.site_id, u.date, u.created_at, u.data::jsonb
+       FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS u(id, site_id, date, created_at, data)
+       ON CONFLICT (id) DO UPDATE SET
+         site_id = EXCLUDED.site_id,
+         date = EXCLUDED.date,
+         created_at = EXCLUDED.created_at,
+         data = EXCLUDED.data`,
+      [
+        state.visionReceipts.map((r) => r.id),
+        state.visionReceipts.map((r) => r.siteId),
+        state.visionReceipts.map((r) => r.date),
+        state.visionReceipts.map((r) => r.createdAt),
+        state.visionReceipts.map((r) => JSON.stringify(r)),
       ],
     );
   }

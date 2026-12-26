@@ -14,6 +14,7 @@ import {
   Phone,
   Plus,
   QrCode,
+  Receipt,
   ScanFace,
   Search,
   ShieldCheck,
@@ -79,10 +80,11 @@ import {
   useNow,
   type NavItem,
 } from "../ui";
+import { VisionBudgetTab } from "./VisionBudget";
 import { CrewFlow, type CrewAction } from "./VisionClockFlow";
 import { PayrollTab } from "./VisionPayroll";
 
-type Tab = "site" | "crew" | "overtime" | "advances" | "payroll" | "notes";
+type Tab = "site" | "crew" | "overtime" | "advances" | "budget" | "payroll" | "notes";
 type SheetKind = "cash" | "loan" | "ot" | "detail" | "badge" | "enroll";
 
 export function SupervisorApp() {
@@ -103,6 +105,7 @@ export function SupervisorApp() {
     { key: "crew", label: "Crew", icon: Users, badge: myCrew.length || undefined },
     { key: "overtime", label: "Overtime", icon: Timer, badge: otReadyCount || undefined },
     { key: "advances", label: "Advances", icon: Wallet, badge: finPendingCount || undefined },
+    { key: "budget", label: "Budget & Receipts", shortLabel: "Budget", icon: Receipt },
     { key: "payroll", label: "Payroll", icon: Banknote },
     { key: "notes", label: "Site Log", icon: NotebookPen },
   ];
@@ -135,6 +138,7 @@ export function SupervisorApp() {
         {tab === "crew" && <CrewTab workers={myCrew} onSheet={(kind, worker) => setSheet({ kind, worker })} />}
         {tab === "overtime" && <OvertimeTab onAction={(action, worker) => setFlow({ action, worker })} onRequest={(worker) => setSheet({ kind: "ot", worker })} />}
         {tab === "advances" && <AdvancesTab workers={myCrew} onSheet={(kind, worker) => setSheet({ kind, worker })} />}
+        {tab === "budget" && <VisionBudgetTab lockedSiteId={me.id} />}
         {tab === "payroll" && <PayrollTab workers={[me, ...myCrew]} lockedSiteName={me.siteName} />}
         {tab === "notes" && <NotesTab workers={myCrew} />}
       </ResponsiveShell>

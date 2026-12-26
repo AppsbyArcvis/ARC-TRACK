@@ -481,4 +481,70 @@ export async function seedVisionSample(state: EngineState, crypto: EngineCrypto,
       workerCount: lines.filter((l) => l.gross > 0).length,
     });
   }
+
+  // Sample BOM & Receipts for Northgate Tower (over budget) and Riverside Residences (on track)
+  const bomSeed = [
+    { id: "bom-s101-1", siteId: "s-101", itemName: "Portland Cement (40kg)", category: "Masonry & Concrete", unit: "bags", estimatedQty: 200, estimatedUnitCost: 265, estimatedTotal: 53000 },
+    { id: "bom-s101-2", siteId: "s-101", itemName: "Deformed Steel Bar 10mm x 6m", category: "Steel & Rebar", unit: "pcs", estimatedQty: 180, estimatedUnitCost: 195, estimatedTotal: 35100 },
+    { id: "bom-s101-3", siteId: "s-101", itemName: "CHB 4\" Hollow Block", category: "Masonry & Concrete", unit: "pcs", estimatedQty: 1200, estimatedUnitCost: 18, estimatedTotal: 21600 },
+    { id: "bom-s101-4", siteId: "s-101", itemName: "Marine Plywood 1/2\" x 4x8", category: "Carpentry & Formworks", unit: "sheets", estimatedQty: 45, estimatedUnitCost: 780, estimatedTotal: 35100 },
+    { id: "bom-s101-5", siteId: "s-101", itemName: "Tie Wire #16", category: "Hardware & Fasteners", unit: "kg", estimatedQty: 50, estimatedUnitCost: 95, estimatedTotal: 4750 },
+    { id: "bom-s102-1", siteId: "s-102", itemName: "Portland Cement (40kg)", category: "Masonry & Concrete", unit: "bags", estimatedQty: 150, estimatedUnitCost: 265, estimatedTotal: 39750 },
+    { id: "bom-s102-2", siteId: "s-102", itemName: "Latex Flat White Paint (16L)", category: "Finishing & Paint", unit: "pails", estimatedQty: 18, estimatedUnitCost: 2450, estimatedTotal: 44100 },
+    { id: "bom-s102-3", siteId: "s-102", itemName: "THHN Stranded Wire 3.5mm", category: "Electrical", unit: "boxes", estimatedQty: 10, estimatedUnitCost: 3850, estimatedTotal: 38500 },
+    { id: "bom-s102-4", siteId: "s-102", itemName: "PVC Pipe 2\" Orange (3m)", category: "Plumbing", unit: "lengths", estimatedQty: 40, estimatedUnitCost: 240, estimatedTotal: 9600 },
+  ];
+  state.visionBom = state.visionBom.filter((b) => b.siteId !== "s-101" && b.siteId !== "s-102");
+  state.visionBom.push(...bomSeed.map((b) => ({ ...b, createdAt: nowIso, updatedAt: nowIso })));
+
+  state.visionReceipts = state.visionReceipts.filter((r) => r.siteId !== "s-101" && r.siteId !== "s-102");
+  state.visionReceipts.push(
+    {
+      id: "rcpt-s101-1",
+      siteId: "s-101",
+      date: prevWorkday(today, 3),
+      vendor: "Wilcon Depot · Quezon Ave",
+      receiptNo: "SI-40912",
+      items: [
+        { id: "rl-1", scannedName: "PORTLAND CEMENT 40KG", quantity: 215, unitPrice: 278, lineTotal: 59770, matchedBomItemId: "bom-s101-1", matchedBomName: "Portland Cement (40kg)", matchScore: 0.99 },
+        { id: "rl-2", scannedName: "10MM DEFORMED BAR 6M", quantity: 190, unitPrice: 205, lineTotal: 38950, matchedBomItemId: "bom-s101-2", matchedBomName: "Deformed Steel Bar 10mm x 6m", matchScore: 0.91 },
+        { id: "rl-3", scannedName: "CHB 4 INCH HOLLOW BLOCK", quantity: 1200, unitPrice: 19, lineTotal: 22800, matchedBomItemId: "bom-s101-3", matchedBomName: "CHB 4\" Hollow Block", matchScore: 0.95 },
+      ],
+      totalAmount: 121520,
+      recordedBy: "s-101",
+      recordedByName: "Rogelio Dimaculangan",
+      createdAt: nowIso,
+    },
+    {
+      id: "rcpt-s101-2",
+      siteId: "s-101",
+      date: prevWorkday(today, 1),
+      vendor: "CitiHardware North EDSA",
+      receiptNo: "OR-88241",
+      items: [
+        { id: "rl-4", scannedName: "MARINE PLYWOOD 1/2 4X8", quantity: 42, unitPrice: 820, lineTotal: 34440, matchedBomItemId: "bom-s101-4", matchedBomName: "Marine Plywood 1/2\" x 4x8", matchScore: 0.94 },
+        { id: "rl-5", scannedName: "TIE WIRE #16", quantity: 55, unitPrice: 98, lineTotal: 5390, matchedBomItemId: "bom-s101-5", matchedBomName: "Tie Wire #16", matchScore: 1 },
+      ],
+      totalAmount: 39830,
+      recordedBy: "s-101",
+      recordedByName: "Rogelio Dimaculangan",
+      createdAt: nowIso,
+    },
+    {
+      id: "rcpt-s102-1",
+      siteId: "s-102",
+      date: prevWorkday(today, 2),
+      vendor: "CW Home Depot Pasig",
+      receiptNo: "SI-11904",
+      items: [
+        { id: "rl-6", scannedName: "PORTLAND CEMENT 40KG", quantity: 100, unitPrice: 262, lineTotal: 26200, matchedBomItemId: "bom-s102-1", matchedBomName: "Portland Cement (40kg)", matchScore: 0.99 },
+        { id: "rl-7", scannedName: "LATEX FLAT WHITE 16L", quantity: 10, unitPrice: 2400, lineTotal: 24000, matchedBomItemId: "bom-s102-2", matchedBomName: "Latex Flat White Paint (16L)", matchScore: 0.89 },
+        { id: "rl-8", scannedName: "THHN WIRE 3.5MM BOX", quantity: 6, unitPrice: 3820, lineTotal: 22920, matchedBomItemId: "bom-s102-3", matchedBomName: "THHN Stranded Wire 3.5mm", matchScore: 0.88 },
+      ],
+      totalAmount: 73120,
+      recordedBy: "s-102",
+      recordedByName: "Marites Aquino",
+      createdAt: nowIso,
+    },
+  );
 }

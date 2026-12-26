@@ -16,6 +16,7 @@ import {
   isCashAdvanceWindowOpen,
   isWeekday,
   loanBalance,
+  matchReceiptItemToBom,
   nextCashAdvanceWindowStart,
   parseKey,
   uid,
@@ -42,11 +43,14 @@ import type {
   StoredVisionPerson,
   VaultSnapshot,
   VisionAttendance,
+  VisionBomItem,
   VisionFinanceRequest,
   VisionOvertime,
   VisionPayrollRelease,
   VisionPerson,
   VisionPersonKind,
+  VisionReceipt,
+  VisionReceiptLine,
   VisionSiteCheckin,
   VisionSiteNote,
 } from "./model.ts";
@@ -82,6 +86,8 @@ export interface EngineState {
   visionNotes: VisionSiteNote[];
   visionCheckins: VisionSiteCheckin[];
   visionReleases: VisionPayrollRelease[];
+  visionBom: VisionBomItem[];
+  visionReceipts: VisionReceipt[];
   sessions: StoredSession[];
   photos: Record<string, string>;
 }
@@ -98,6 +104,8 @@ export const COLLECTIONS = [
   "visionNotes",
   "visionCheckins",
   "visionReleases",
+  "visionBom",
+  "visionReceipts",
   "sessions",
 ] as const;
 
@@ -122,6 +130,8 @@ export function emptyState(): EngineState {
     visionNotes: [],
     visionCheckins: [],
     visionReleases: [],
+    visionBom: [],
+    visionReceipts: [],
     sessions: [],
     photos: {},
   };
@@ -288,6 +298,9 @@ export function isPhotoAllowedForSession(state: EngineState, session: StoredSess
   ) {
     return true;
   }
+  if (state.visionReceipts.some((r) => r.siteId === session.personId && r.photoId === photoId)) {
+    return true;
+  }
   return false;
 }
 
@@ -300,7 +313,7 @@ export function buildBootstrap(state: EngineState, session: StoredSession | null
     session: info,
     ceo: null,
     core: { workers: [], attendance: [], journals: [], requests: [] },
-    vision: { people: [], attendance: [], overtime: [], finance: [], notes: [], checkins: [], releases: [] },
+    vision: { people: [], attendance: [], overtime: [], finance: [], notes: [], checkins: [], releases: [], bom: [], receipts: [] },
   };
   if (!session) return base;
 
@@ -323,6 +336,8 @@ export function buildBootstrap(state: EngineState, session: StoredSession | null
         notes: state.visionNotes,
         checkins: state.visionCheckins,
         releases: state.visionReleases,
+        bom: state.visionBom,
+        receipts: state.visionReceipts,
       },
     };
   }
@@ -355,6 +370,8 @@ export function buildBootstrap(state: EngineState, session: StoredSession | null
       notes: state.visionNotes.filter((n) => n.authorId === me.id || n.siteId === me.id || (n.workerId != null && ids.has(n.workerId))),
       checkins: state.visionCheckins.filter((c) => c.supervisorId === me.id),
       releases: state.visionReleases.filter((r) => !r.siteId || r.siteId === me.id),
+      bom: state.visionBom.filter((b) => b.siteId === me.id),
+      receipts: state.visionReceipts.filter((r) => r.siteId === me.id),
     },
   };
 }
@@ -591,6 +608,8 @@ export async function handleEngine(
         notes: state.visionNotes,
         checkins: state.visionCheckins,
         releases: state.visionReleases,
+        bom: state.visionBom,
+        receipts: state.visionReceipts,
       },
       ...(includePhotos ? { photos: state.photos } : {}),
     };
@@ -643,6 +662,8 @@ export async function handleEngine(
       state.visionNotes = Array.isArray(snap.vision.notes) ? snap.vision.notes : [];
       state.visionCheckins = Array.isArray(snap.vision.checkins) ? snap.vision.checkins : [];
       state.visionReleases = Array.isArray(snap.vision.releases) ? snap.vision.releases : [];
+      state.visionBom = Array.isArray(snap.vision.bom) ? snap.vision.bom : [];
+      state.visionReceipts = Array.isArray(snap.vision.receipts) ? snap.vision.receipts : [];
       if (snap.photos && typeof snap.photos === "object") {
         state.photos = { ...snap.photos };
       }
@@ -979,6 +1000,7 @@ export async function handleEngine(
         ...state.visionAttendance.flatMap((a) => [a.inPhotoId, a.outPhotoId]),
         ...state.visionOvertime.flatMap((o) => [o.beforePhotoId, o.afterPhotoId, o.startFaceId, o.endFaceId]),
         ...state.visionCheckins.flatMap((c) => [c.sitePhotoId, c.facePhotoId]),
+        ...state.visionReceipts.map((r) => r.photoId),
       ];
       removePhotos(state, idsToDrop);
       state.visionPeople = [];
@@ -988,6 +1010,8 @@ export async function handleEngine(
       state.visionNotes = [];
       state.visionCheckins = [];
       state.visionReleases = [];
+      state.visionBom = [];
+      state.visionReceipts = [];
       state.sessions = state.sessions.filter((s) => s.kind !== "vision-supervisor");
     }
     return ok();
@@ -1839,6 +1863,7 @@ export async function handleEngine(
         .filter((o) => o.workerId === id)
         .flatMap((o) => [o.beforePhotoId, o.afterPhotoId, o.startFaceId, o.endFaceId]),
       ...state.visionCheckins.filter((c) => c.supervisorId === id).flatMap((c) => [c.sitePhotoId, c.facePhotoId]),
+      ...state.visionReceipts.filter((r) => r.siteId === id).map((r) => r.photoId),
     ]);
     state.visionPeople = state.visionPeople.filter((p) => p.id !== id);
     for (const p of state.visionPeople) if (p.supervisorId === id) p.supervisorId = undefined;
@@ -1847,7 +1872,242 @@ export async function handleEngine(
     state.visionFinance = state.visionFinance.filter((f) => f.workerId !== id);
     state.visionNotes = state.visionNotes.filter((n) => n.workerId !== id && n.authorId !== id);
     state.visionCheckins = state.visionCheckins.filter((c) => c.supervisorId !== id);
+    state.visionBom = state.visionBom.filter((b) => b.siteId !== id);
+    state.visionReceipts = state.visionReceipts.filter((r) => r.siteId !== id);
     state.sessions = state.sessions.filter((s) => !(s.kind === "vision-supervisor" && s.personId === id));
+    return ok();
+  }
+
+  /* ---------- ARC-VISION Site Budgets, BOM & Receipt Scanner ---------- */
+
+  const siteBudgetMatch = /^\/api\/vision\/sites\/([\w-]+)\/budget$/.exec(pathname);
+  if (method === "POST" && siteBudgetMatch) {
+    requireCeo();
+    const siteId = siteBudgetMatch[1];
+    const site = state.visionPeople.find((p) => p.kind === "supervisor" && p.id === siteId);
+    if (!site) throw new HttpError(404, "Project site not found");
+    if (body.estimatedBudget !== undefined) {
+      const est = num(body.estimatedBudget, 0);
+      site.estimatedBudget = est > 0 ? Math.round(est * 100) / 100 : undefined;
+    }
+    if (body.budgetWarnPercent !== undefined) {
+      const pct = Math.max(10, Math.min(100, Math.round(num(body.budgetWarnPercent, 80))));
+      site.budgetWarnPercent = pct;
+    }
+    return ok();
+  }
+
+  if (method === "POST" && pathname === "/api/vision/bom/import") {
+    requireCeo();
+    const siteId = str(body.siteId);
+    const site = state.visionPeople.find((p) => p.kind === "supervisor" && p.id === siteId);
+    if (!site) throw new HttpError(404, "Project site not found");
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0) throw new HttpError(400, "Provide at least one BOM material item to import");
+    const mode = body.mode === "replace" ? "replace" : "append";
+    const nowIso = new Date().toISOString();
+
+    const parsed: VisionBomItem[] = [];
+    for (const raw of rawItems) {
+      const itemName = str(raw?.itemName);
+      if (!itemName) continue;
+      const estimatedQty = Math.max(0, num(raw?.estimatedQty, 0));
+      const estimatedUnitCost = Math.max(0, num(raw?.estimatedUnitCost, 0));
+      const explicitTotal = num(raw?.estimatedTotal, 0);
+      const estimatedTotal =
+        explicitTotal > 0
+          ? Math.round(explicitTotal * 100) / 100
+          : Math.round(estimatedQty * estimatedUnitCost * 100) / 100;
+      parsed.push({
+        id: `bom-${uid()}`,
+        siteId,
+        itemName,
+        category: str(raw?.category, "General") || "General",
+        unit: str(raw?.unit, "pcs") || "pcs",
+        estimatedQty: Math.round(estimatedQty * 1000) / 1000,
+        estimatedUnitCost: Math.round(estimatedUnitCost * 100) / 100,
+        estimatedTotal,
+        notes: str(raw?.notes) || undefined,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+    if (parsed.length === 0) throw new HttpError(400, "No valid BOM items found in upload");
+
+    if (mode === "replace") {
+      state.visionBom = state.visionBom.filter((b) => b.siteId !== siteId);
+    }
+    state.visionBom.push(...parsed);
+
+    if (body.estimatedBudget !== undefined) {
+      const est = num(body.estimatedBudget, 0);
+      site.estimatedBudget = est > 0 ? Math.round(est * 100) / 100 : undefined;
+    }
+    if (body.budgetWarnPercent !== undefined) {
+      site.budgetWarnPercent = Math.max(10, Math.min(100, Math.round(num(body.budgetWarnPercent, 80))));
+    }
+    return ok({ importedCount: parsed.length });
+  }
+
+  if (method === "POST" && pathname === "/api/vision/bom") {
+    requireCeo();
+    const siteId = str(body.siteId);
+    const site = state.visionPeople.find((p) => p.kind === "supervisor" && p.id === siteId);
+    if (!site) throw new HttpError(404, "Project site not found");
+    const itemName = str(body.itemName);
+    if (!itemName) throw new HttpError(400, "Material item name is required");
+    const estimatedQty = Math.max(0, num(body.estimatedQty, 0));
+    const estimatedUnitCost = Math.max(0, num(body.estimatedUnitCost, 0));
+    const explicitTotal = num(body.estimatedTotal, 0);
+    const estimatedTotal =
+      explicitTotal > 0
+        ? Math.round(explicitTotal * 100) / 100
+        : Math.round(estimatedQty * estimatedUnitCost * 100) / 100;
+    const nowIso = new Date().toISOString();
+    const item: VisionBomItem = {
+      id: `bom-${uid()}`,
+      siteId,
+      itemName,
+      category: str(body.category, "General") || "General",
+      unit: str(body.unit, "pcs") || "pcs",
+      estimatedQty: Math.round(estimatedQty * 1000) / 1000,
+      estimatedUnitCost: Math.round(estimatedUnitCost * 100) / 100,
+      estimatedTotal,
+      notes: str(body.notes) || undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    state.visionBom.push(item);
+    return ok({ item });
+  }
+
+  const bomItemMatch = /^\/api\/vision\/bom\/([\w-]+)$/.exec(pathname);
+  if (bomItemMatch && method === "PATCH") {
+    requireCeo();
+    const id = bomItemMatch[1];
+    const item = state.visionBom.find((b) => b.id === id);
+    if (!item) throw new HttpError(404, "BOM item not found");
+    if (body.itemName !== undefined) {
+      const nm = str(body.itemName);
+      if (!nm) throw new HttpError(400, "Material item name is required");
+      item.itemName = nm;
+    }
+    if (body.category !== undefined) item.category = str(body.category, "General") || "General";
+    if (body.unit !== undefined) item.unit = str(body.unit, "pcs") || "pcs";
+    if (body.estimatedQty !== undefined) item.estimatedQty = Math.round(Math.max(0, num(body.estimatedQty, 0)) * 1000) / 1000;
+    if (body.estimatedUnitCost !== undefined) item.estimatedUnitCost = Math.round(Math.max(0, num(body.estimatedUnitCost, 0)) * 100) / 100;
+    if (body.estimatedTotal !== undefined && num(body.estimatedTotal, 0) > 0) {
+      item.estimatedTotal = Math.round(num(body.estimatedTotal, 0) * 100) / 100;
+    } else {
+      item.estimatedTotal = Math.round(item.estimatedQty * item.estimatedUnitCost * 100) / 100;
+    }
+    if (body.notes !== undefined) item.notes = str(body.notes) || undefined;
+    item.updatedAt = new Date().toISOString();
+    return ok({ item });
+  }
+
+  if (bomItemMatch && method === "DELETE") {
+    requireCeo();
+    const id = bomItemMatch[1];
+    const idx = state.visionBom.findIndex((b) => b.id === id);
+    if (idx === -1) throw new HttpError(404, "BOM item not found");
+    state.visionBom.splice(idx, 1);
+    return ok();
+  }
+
+  if (method === "POST" && pathname === "/api/vision/receipts") {
+    const s = requireSession();
+    if (s.kind === "core-worker") throw new HttpError(403, "Site supervisor or executive access required");
+    const siteId = s.kind === "vision-supervisor" ? s.personId : str(body.siteId);
+    const site = state.visionPeople.find((p) => p.kind === "supervisor" && p.id === siteId);
+    if (!site) throw new HttpError(404, "Project site not found");
+
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0) throw new HttpError(400, "Add at least one receipt item");
+
+    const siteBom = state.visionBom.filter((b) => b.siteId === siteId);
+    const bomById = new Map(siteBom.map((b) => [b.id, b]));
+
+    const items: VisionReceiptLine[] = [];
+    for (const raw of rawItems) {
+      const scannedName = str(raw?.scannedName);
+      if (!scannedName) continue;
+      const quantity = Math.max(0.001, num(raw?.quantity, 1));
+      const unitPrice = Math.max(0, num(raw?.unitPrice, 0));
+      const explicitLineTotal = num(raw?.lineTotal, 0);
+      const lineTotal =
+        explicitLineTotal > 0 ? Math.round(explicitLineTotal * 100) / 100 : Math.round(quantity * unitPrice * 100) / 100;
+      const resolvedUnitPrice = unitPrice > 0 ? Math.round(unitPrice * 100) / 100 : Math.round((lineTotal / quantity) * 100) / 100;
+
+      let matchedBomItemId: string | undefined;
+      let matchedBomName: string | undefined;
+      let matchScore: number | undefined;
+
+      const explicitBomId = str(raw?.matchedBomItemId);
+      if (explicitBomId === "__none__") {
+        matchedBomItemId = undefined;
+      } else if (explicitBomId && bomById.has(explicitBomId)) {
+        const b = bomById.get(explicitBomId)!;
+        matchedBomItemId = b.id;
+        matchedBomName = b.itemName;
+        matchScore = typeof raw?.matchScore === "number" ? raw.matchScore : 1;
+      } else if (!explicitBomId) {
+        const auto = matchReceiptItemToBom(scannedName, siteBom);
+        if (auto) {
+          matchedBomItemId = auto.item.id;
+          matchedBomName = auto.item.itemName;
+          matchScore = auto.score;
+        }
+      }
+
+      items.push({
+        id: `rl-${uid()}`,
+        scannedName,
+        quantity: Math.round(quantity * 1000) / 1000,
+        unitPrice: resolvedUnitPrice,
+        lineTotal,
+        matchedBomItemId,
+        matchedBomName,
+        matchScore,
+      });
+    }
+    if (items.length === 0) throw new HttpError(400, "No valid receipt items found");
+
+    const totalAmount = Math.round(items.reduce((sum, l) => sum + l.lineTotal, 0) * 100) / 100;
+    const photoId = body.photo ? putPhoto(state, body.photo) : undefined;
+    const actor = s.kind === "ceo" ? state.ceo : findVisionPerson(s.personId);
+    const receipt: VisionReceipt = {
+      id: `rcpt-${uid()}`,
+      siteId,
+      date: isKey(body.date) ? body.date : todayIsoDate(),
+      vendor: str(body.vendor, "Hardware Supplier") || "Hardware Supplier",
+      receiptNo: str(body.receiptNo) || undefined,
+      notes: str(body.notes) || undefined,
+      items,
+      totalAmount,
+      photoId,
+      rawOcrText: typeof body.rawOcrText === "string" ? body.rawOcrText.slice(0, 6000) : undefined,
+      recordedBy: s.personId,
+      recordedByName: actor?.name || (s.kind === "ceo" ? "Executive" : "Site Manager"),
+      createdAt: new Date().toISOString(),
+    };
+    state.visionReceipts.unshift(receipt);
+    return ok({ receipt });
+  }
+
+  const receiptMatch = /^\/api\/vision\/receipts\/([\w-]+)$/.exec(pathname);
+  if (receiptMatch && method === "DELETE") {
+    const s = requireSession();
+    if (s.kind === "core-worker") throw new HttpError(403, "Site supervisor or executive access required");
+    const id = receiptMatch[1];
+    const idx = state.visionReceipts.findIndex((r) => r.id === id);
+    if (idx === -1) throw new HttpError(404, "Receipt not found");
+    const target = state.visionReceipts[idx];
+    if (s.kind === "vision-supervisor" && target.siteId !== s.personId) {
+      throw new HttpError(403, "You can only delete receipts for your own site");
+    }
+    removePhotos(state, [target.photoId]);
+    state.visionReceipts.splice(idx, 1);
     return ok();
   }
 
