@@ -11,6 +11,7 @@ import {
   type VisionPersonKind,
 } from "./data";
 import { InstallAppButton } from "./InstallPrompt";
+import { LanguageToggle, useLang } from "./i18n";
 import { Logo } from "./Logo";
 import { usePhotoState } from "./store";
 import { ThemeToggle } from "./theme";
@@ -511,20 +512,24 @@ export function ResponsiveShell<K extends string>({
   sidebarFooter?: ReactNode;
   children: ReactNode;
 }) {
+  const { t } = useLang();
   const mobileItems = navItems.filter((n) => !n.desktopOnly);
   return (
     <div className="flex h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-bg text-fg">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-[100dvh] w-[264px] shrink-0 flex-col border-r border-line bg-surface/75 p-5 lg:flex">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Logo size={38} />
-            <div>
-              <p className="text-[15px] font-bold leading-tight tracking-tight">{appName}</p>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg/60">{companyName}</p>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-bold leading-tight tracking-tight">{appName}</p>
+              <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-fg/60">{companyName}</p>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-1">
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
         </div>
 
         {workspaceSwitcher && <div className="mt-4">{workspaceSwitcher}</div>}
@@ -558,7 +563,10 @@ export function ResponsiveShell<K extends string>({
           </nav>
         ) : (
           <div className="mt-6 rounded-2xl border border-dashed border-line p-3.5 text-[12px] text-fg/70">
-            Complete verification to unlock all workspace tabs.
+            {t(
+              "Complete verification to unlock all workspace tabs.",
+              "Tapusin ang verification para mabuksan ang lahat ng tab ng workspace.",
+            )}
           </div>
         )}
 
@@ -573,8 +581,8 @@ export function ResponsiveShell<K extends string>({
             <button
               type="button"
               onClick={onSignOut}
-              aria-label="Sign out"
-              title="Sign out"
+              aria-label={t("Sign out", "Mag-sign out")}
+              title={t("Sign out", "Mag-sign out")}
               className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fg/[0.06] text-fg/75 hover:bg-fg/12"
             >
               <LogOut size={14} />
@@ -596,13 +604,14 @@ export function ResponsiveShell<K extends string>({
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <InstallAppButton compact />
+              <LanguageToggle />
               <ThemeToggle />
               <button
                 type="button"
                 onClick={onSignOut}
                 className="flex items-center gap-1.5 rounded-full bg-surface py-1 pl-1 pr-2.5 ring-1 ring-line"
-                aria-label="Sign out"
-                title="Sign out"
+                aria-label={t("Sign out", "Mag-sign out")}
+                title={t("Sign out", "Mag-sign out")}
               >
                 <Avatar name={user.name} kind={user.kind} role={user.role} size={28} photo={user.photo} />
                 <LogOut size={13} className="text-fg/70" />

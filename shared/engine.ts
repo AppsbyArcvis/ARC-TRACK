@@ -414,8 +414,21 @@ function verifyPersonBiometrics(
   state: EngineState,
   p: { name: string; faceDescriptor?: number[]; faceDescriptors?: number[][]; faceEnrolledAt?: string; avatarPhoto?: string },
   body: Record<string, any>,
-  opts: { allowInitialEnroll?: boolean; label?: string } = {},
-): { livenessVerified: boolean } {
+  opts: { allowInitialEnroll?: boolean; allowManualOverride?: boolean; label?: string } = {},
+): { livenessVerified: boolean; manualOverride?: boolean } {
+  if (body.captureMode === "manual-override") {
+    if (!opts.allowManualOverride) {
+      throw new HttpError(403, "Manual photo override is only allowed for site supervisors or executives.");
+    }
+    if (typeof body.facePhoto !== "string" || !body.facePhoto.startsWith("data:image/")) {
+      throw new HttpError(400, "A photo of the worker is required for manual override.");
+    }
+    if (str(body.overrideReason).length < 3) {
+      throw new HttpError(400, "Please provide a brief reason for the manual override.");
+    }
+    return { livenessVerified: false, manualOverride: true };
+  }
+
   const enrolled = hasEnrolledBiometrics(p);
   const strictCam =
     state.settings.strictHardwareCamera ||
@@ -1543,7 +1556,8 @@ export async function handleEngine(
     if (state.visionAttendance.some((a) => a.workerId === w.id && a.date === date)) {
       throw new HttpError(409, `${w.name} is already clocked in today`);
     }
-    const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive" });
+    const canOverride = session?.kind === "vision-supervisor" || session?.kind === "ceo";
+    const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive", allowManualOverride: canOverride });
     const sup = w.kind === "supervisor" ? w : findVisionPerson(w.supervisorId);
     const time = num(body.time);
     state.visionAttendance.push({
@@ -1556,8 +1570,10 @@ export async function handleEngine(
       recordedBy: session!.personId,
       siteName: sup?.siteName,
       inPhotoId: putPhoto(state, body.facePhoto, { kind: "face-token", date }),
-      inScore: body.faceScore != null ? num(body.faceScore) : undefined,
-      captureMode: body.captureMode === "fallback" ? "fallback" : "live",
+      inScore: bio.manualOverride ? undefined : body.faceScore != null ? num(body.faceScore) : undefined,
+      captureMode: bio.manualOverride ? "manual-override" : body.captureMode === "fallback" ? "fallback" : "live",
+      overrideReason: bio.manualOverride ? str(body.overrideReason) : undefined,
+      overrideBy: bio.manualOverride ? session!.personId : undefined,
       livenessVerified: bio.livenessVerified,
     });
     return ok();
@@ -1569,10 +1585,16 @@ export async function handleEngine(
     const a = state.visionAttendance.find((x) => x.workerId === w.id && x.date === date);
     if (!a) throw new HttpError(409, `${w.name} has not clocked in today`);
     if (a.timeOut != null) throw new HttpError(409, `${w.name} already clocked out today`);
-    const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive" });
+    const canOverride = session?.kind === "vision-supervisor" || session?.kind === "ceo";
+    const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive", allowManualOverride: canOverride });
     a.timeOut = Math.max(a.timeIn, num(body.time));
     a.outPhotoId = putPhoto(state, body.facePhoto, { kind: "face-token", date });
-    a.outScore = body.faceScore != null ? num(body.faceScore) : undefined;
+    a.outScore = bio.manualOverride ? undefined : body.faceScore != null ? num(body.faceScore) : undefined;
+    a.outCaptureMode = bio.manualOverride ? "manual-override" : body.captureMode === "fallback" ? "fallback" : "live";
+    if (bio.manualOverride) {
+      a.outOverrideReason = str(body.overrideReason);
+      a.overrideBy = a.overrideBy || session!.personId;
+    }
     if (bio.livenessVerified) a.livenessVerified = true;
     return ok();
   }
@@ -1632,11 +1654,14 @@ export async function handleEngine(
       if (typeof body.beforePhoto !== "string" || !body.beforePhoto.startsWith("data:image/")) {
         throw new HttpError(400, "Upload a before-overtime photo");
       }
-      const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive" });
+      const canOverride = session?.kind === "vision-supervisor" || session?.kind === "ceo";
+      const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive", allowManualOverride: canOverride });
       ot.startedAt = num(body.time);
       ot.beforePhotoId = putPhoto(state, body.beforePhoto);
       ot.startFaceId = putPhoto(state, body.facePhoto, { kind: "face-token", date: ot.date });
-      ot.startScore = body.faceScore != null ? num(body.faceScore) : undefined;
+      ot.startScore = bio.manualOverride ? undefined : body.faceScore != null ? num(body.faceScore) : undefined;
+      ot.startCaptureMode = bio.manualOverride ? "manual-override" : "live";
+      if (bio.manualOverride) ot.overrideReason = str(body.overrideReason);
       ot.livenessVerified = bio.livenessVerified;
       return ok();
     }
@@ -1647,12 +1672,15 @@ export async function handleEngine(
       if (typeof body.afterPhoto !== "string" || !body.afterPhoto.startsWith("data:image/")) {
         throw new HttpError(400, "Upload a after-overtime photo".replace("a after", "an after"));
       }
-      const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive" });
+      const canOverride = session?.kind === "vision-supervisor" || session?.kind === "ceo";
+      const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive", allowManualOverride: canOverride });
       const t = num(body.time);
       ot.endedAt = t < ot.startedAt ? t + 1440 : t;
       ot.afterPhotoId = putPhoto(state, body.afterPhoto);
       ot.endFaceId = putPhoto(state, body.facePhoto, { kind: "face-token", date: ot.date });
-      ot.endScore = body.faceScore != null ? num(body.faceScore) : undefined;
+      ot.endScore = bio.manualOverride ? undefined : body.faceScore != null ? num(body.faceScore) : undefined;
+      ot.endCaptureMode = bio.manualOverride ? "manual-override" : "live";
+      if (bio.manualOverride) ot.overrideReason = ot.overrideReason || str(body.overrideReason);
       if (bio.livenessVerified) ot.livenessVerified = true;
       return ok();
     }

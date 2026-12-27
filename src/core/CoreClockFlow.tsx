@@ -45,6 +45,7 @@ import {
   type LivenessAction,
   type LivenessProof,
 } from "../face";
+import { LanguageToggle, livenessPrompt, translateFaceHint, useLang } from "../i18n";
 import { decodeQrFromFile, decodeQrFromVideo } from "../qr";
 import { useStore } from "../store";
 import { Avatar, PrimaryButton, RoleTag, cx, inputCls } from "../ui";
@@ -114,16 +115,19 @@ function FlowFrame({
               <p className="truncate text-[16px] font-semibold tracking-tight">{worker ? worker.name : title}</p>
             </div>
           </div>
-          {!done && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cancel"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-on-hero/10 hover:bg-on-hero/15"
-            >
-              <X size={18} />
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <LanguageToggle dark />
+            {!done && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cancel"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-on-hero/10 hover:bg-on-hero/15"
+              >
+                <X size={18} />
+              </button>
+            )}
+          </div>
         </header>
         {!done && (
           <div className="flex gap-1.5 px-5">
@@ -170,6 +174,7 @@ export function CoreClockFlow({
   onClose: () => void;
 }) {
   const { settings, core, query, call } = useStore();
+  const { t } = useLang();
   const skipQr = Boolean((isSelfPortal || lockToWorker) && presetWorker);
   const resolvedInitMode: ClockMode =
     initialMode === "auto"
@@ -205,11 +210,11 @@ export function CoreClockFlow({
   const needsPhoto = mode === "in" || mode === "out";
 
   const steps = [
-    ...(!skipQr ? [{ key: "qr", label: "QR badge", icon: QrCode }] : []),
+    ...(!skipQr ? [{ key: "qr", label: t("QR badge", "QR badge"), icon: QrCode }] : []),
     { key: "face", label: "Face ID", icon: ScanFace },
     ...(needsPin ? [{ key: "pin", label: "CEO PIN", icon: KeyRound }] : []),
-    ...(needsPhoto ? [{ key: "photo", label: "Location", icon: Camera }] : []),
-    { key: "confirm", label: "Confirm", icon: Check },
+    ...(needsPhoto ? [{ key: "photo", label: t("Location", "Lokasyon"), icon: Camera }] : []),
+    { key: "confirm", label: t("Confirm", "Kumpirma"), icon: Check },
   ];
   const stepIndex = steps.findIndex((s) => s.key === step);
   const today = todayKey();
@@ -744,6 +749,7 @@ function CoreFaceStep({
   onDone: (r: FaceResult) => void;
 }) {
   const { settings } = useStore();
+  const { lang, t } = useLang();
   const cam = useCamera("user");
   const [modelsLoading, setModelsLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState("Look straight inside the oval…");
@@ -1166,12 +1172,18 @@ function CoreFaceStep({
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-clay/25 text-[#eaa98a]">
             <ShieldAlert size={28} />
           </span>
-          <h3 className="mt-4 text-[20px] font-semibold">Biometric Face ID Not Enrolled</h3>
+          <h3 className="mt-4 text-[20px] font-semibold">
+            {t("Biometric Face ID Not Enrolled", "Hindi Pa Naka-enroll ang Face ID")}
+          </h3>
           <p className="mt-2 text-[13px] leading-relaxed text-on-hero/80">
-            <strong>{worker.name}</strong> has no enrolled 3D Face ID yet. Ask the administrator to enroll biometrics first.
+            <strong>{worker.name}</strong>{" "}
+            {t(
+              "has no enrolled 3D Face ID yet. Ask the administrator to enroll biometrics first.",
+              "ay wala pang naka-enroll na 3D Face ID. Magpa-enroll muna sa administrator.",
+            )}
           </p>
           <PrimaryButton tone="gold" className="mt-6" onClick={onCancel}>
-            Close
+            {t("Close", "Isara")}
           </PrimaryButton>
         </div>
       </div>
@@ -1190,13 +1202,19 @@ function CoreFaceStep({
   return (
     <>
       <StepHeading
-        title={`Verify ${worker.name.split(" ")[0]}`}
+        title={`${t("Verify", "I-verify si")} ${worker.name.split(" ")[0]}`}
         body={
           livenessRequired
             ? canEnrollNow && !hasEnrolledFace
-              ? "First scan — complete the 2-step 3D movement check to enroll 5-sample Face ID."
-              : "Complete the 2-step live 3D movement check inside the oval."
-            : "Center your face inside the oval."
+              ? t(
+                  "First scan — complete the 2-step 3D movement check to enroll 5-sample Face ID.",
+                  "Unang scan — gawin ang 2-step na galaw para ma-enroll ang 5-sample Face ID.",
+                )
+              : t(
+                  "Complete the 2-step live 3D movement check inside the oval.",
+                  "Sundin ang 2-step na galaw sa loob ng bilog.",
+                )
+            : t("Center your face inside the oval.", "Igitna ang mukha sa loob ng bilog.")
         }
       />
       <CameraFeed cam={cam} className="aspect-[3/4] w-full rounded-[28px]">
@@ -1206,10 +1224,10 @@ function CoreFaceStep({
               {activeAction === "turn-left" && <ArrowLeft size={14} />}
               {activeAction === "smile" && <Smile size={14} />}
               {activeAction
-                ? `${stage === "challenge-0" ? "Step 1/2" : "Step 2/2"} · ${LIVENESS_ACTION_META[activeAction].prompt}`
+                ? `${stage === "challenge-0" ? t("Step 1/2", "Hakbang 1/2") : t("Step 2/2", "Hakbang 2/2")} · ${livenessPrompt(activeAction, lang)}`
                 : stage === "lock"
-                  ? "Look straight ahead to finish"
-                  : "Align straight inside oval"}
+                  ? t("Look straight ahead to finish", "Tumingin nang diretso para matapos")
+                  : t("Align straight inside oval", "Igitna ang mukha sa bilog")}
               {activeAction === "turn-right" && <ArrowRight size={14} />}
             </span>
           </div>
@@ -1243,23 +1261,23 @@ function CoreFaceStep({
             <span className="flex items-center gap-2 text-gold">
               <ShieldCheck size={15} />
               {hasEnrolledFace
-                ? `3D Live Face verified · ${liveSimilarity ?? 97}% match`
+                ? `${t("3D Live Face verified", "Na-verify ang 3D Live Face")} · ${liveSimilarity ?? 97}%`
                 : canEnrollNow
-                  ? "3D 5-sample Face ID enrolled"
-                  : "3D live face verified"}
+                  ? t("3D 5-sample Face ID enrolled", "Na-enroll ang 3D Face ID")
+                  : t("3D live face verified", "Na-verify ang 3D live face")}
             </span>
           ) : modelsLoading ? (
             <span className="flex items-center gap-2 text-on-hero/85">
-              <Loader2 size={14} className="animate-spin text-gold" /> Loading Face ID…
+              <Loader2 size={14} className="animate-spin text-gold" /> {t("Loading Face ID…", "Nilo-load ang Face ID…")}
             </span>
           ) : mismatchError ? (
             <span className="flex items-center gap-2 text-[#eaa98a]">
-              <ShieldAlert size={15} className="shrink-0" /> {mismatchError}
+              <ShieldAlert size={15} className="shrink-0" /> {translateFaceHint(mismatchError, lang)}
             </span>
           ) : cam.state === "unavailable" ? (
-            <span className="text-[#eaa98a]">Live camera required</span>
+            <span className="text-[#eaa98a]">{t("Live camera required", "Kailangan ng live camera")}</span>
           ) : (
-            <span className="text-on-hero/85">{statusMsg}</span>
+            <span className="text-on-hero/85">{translateFaceHint(statusMsg, lang)}</span>
           )}
           <span className="shrink-0 font-mono text-gold">{progress}%</span>
         </div>

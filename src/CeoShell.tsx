@@ -38,6 +38,7 @@ import {
   weekEndFor,
   weekLabel,
 } from "./data";
+import { useLang } from "./i18n";
 import { useStore, type CeoWorkspace } from "./store";
 import {
   Avatar,
@@ -85,6 +86,7 @@ export function CeoShell() {
     setCeoWorkspace,
     signOut,
   } = useStore();
+  const { t } = useLang();
 
   const [allTab, setAllTab] = useState<AllTab>("home");
   const [coreTab, setCoreTab] = useState<CoreTab>("overview");
@@ -101,32 +103,32 @@ export function CeoShell() {
   const navConfig = (() => {
     if (ceoWorkspace === "all") {
       const items: NavItem<AllTab>[] = [
-        { key: "home", label: "Command Center", icon: LayoutDashboard },
-        { key: "approvals", label: "Approvals", icon: ClipboardCheck, badge: totalPending || undefined },
-        { key: "settings", label: "Settings", icon: SettingsIcon },
+        { key: "home", label: t("Command Center", "Command Center"), icon: LayoutDashboard },
+        { key: "approvals", label: t("Approvals", "Mga Aprobasyon"), icon: ClipboardCheck, badge: totalPending || undefined },
+        { key: "settings", label: t("Settings", "Mga Setting"), icon: SettingsIcon },
       ];
       return { items, active: allTab, onSelect: (k: AllTab) => setAllTab(k) };
     }
     if (ceoWorkspace === "core") {
       const items: NavItem<CoreTab>[] = [
-        { key: "overview", label: "CORE Home", shortLabel: "Home", icon: Building2 },
-        { key: "workers", label: "Workers", icon: Users },
-        { key: "tracking", label: "Tracker", icon: Activity },
-        { key: "requests", label: "Requests", shortLabel: "Inbox", icon: CalendarClock, badge: corePending || undefined },
-        { key: "reports", label: "Reports", icon: BarChart3 },
-        { key: "settings", label: "Settings", icon: SettingsIcon },
+        { key: "overview", label: t("CORE Home", "CORE Home"), shortLabel: "Home", icon: Building2 },
+        { key: "workers", label: t("Workers", "Mga Tauhan"), icon: Users },
+        { key: "tracking", label: t("Tracker", "Tracker"), icon: Activity },
+        { key: "requests", label: t("Requests", "Mga Request"), shortLabel: t("Inbox", "Inbox"), icon: CalendarClock, badge: corePending || undefined },
+        { key: "reports", label: t("Reports", "Mga Ulat"), icon: BarChart3 },
+        { key: "settings", label: t("Settings", "Setting"), icon: SettingsIcon },
       ];
       return { items, active: coreTab, onSelect: (k: CoreTab) => setCoreTab(k) };
     }
     const items: NavItem<VisionTab>[] = [
-      { key: "overview", label: "VISION Home", shortLabel: "Home", icon: HardHat },
+      { key: "overview", label: t("VISION Home", "VISION Home"), shortLabel: "Home", icon: HardHat },
       { key: "tracker", label: "Tracker", icon: Activity },
-      { key: "workers", label: "Crew", icon: Users },
-      { key: "sites", label: "Sites", icon: Building2 },
-      { key: "budget", label: "Budget & BOM", shortLabel: "Budget", icon: Receipt, badge: budgetAlerts.length || undefined },
-      { key: "requests", label: "Requests", shortLabel: "Inbox", icon: CalendarClock, badge: visionPending || undefined },
+      { key: "workers", label: t("Crew", "Tauhan"), icon: Users },
+      { key: "sites", label: t("Sites", "Mga Site"), icon: Building2 },
+      { key: "budget", label: t("Budget & BOM", "Badyet at BOM"), shortLabel: t("Budget", "Badyet"), icon: Receipt, badge: budgetAlerts.length || undefined },
+      { key: "requests", label: t("Requests", "Mga Request"), shortLabel: "Inbox", icon: CalendarClock, badge: visionPending || undefined },
       { key: "payroll", label: "Payroll", icon: Wallet },
-      { key: "settings", label: "Settings", icon: SettingsIcon },
+      { key: "settings", label: t("Settings", "Setting"), icon: SettingsIcon },
     ];
     return { items, active: visionTab, onSelect: (k: VisionTab) => setVisionTab(k) };
   })();
@@ -135,7 +137,7 @@ export function CeoShell() {
     <div className="grid grid-cols-3 gap-1 rounded-2xl bg-fg/[0.06] p-1">
       {(
         [
-          { k: "all", label: "All" },
+          { k: "all", label: t("All", "Lahat") },
           { k: "core", label: "CORE" },
           { k: "vision", label: "VISION" },
         ] as { k: CeoWorkspace; label: string }[]

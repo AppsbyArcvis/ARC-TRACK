@@ -368,7 +368,11 @@ export interface VisionAttendance {
   inScore?: number;
   outPhotoId?: string;
   outScore?: number;
-  captureMode?: "live" | "fallback";
+  captureMode?: "live" | "fallback" | "manual-override";
+  overrideReason?: string;
+  overrideBy?: string;
+  outCaptureMode?: "live" | "fallback" | "manual-override";
+  outOverrideReason?: string;
   livenessVerified?: boolean;
 }
 
@@ -391,6 +395,9 @@ export interface VisionOvertime {
   endFaceId?: string;
   startScore?: number;
   endScore?: number;
+  startCaptureMode?: "live" | "fallback" | "manual-override";
+  endCaptureMode?: "live" | "fallback" | "manual-override";
+  overrideReason?: string;
   livenessVerified?: boolean;
 }
 

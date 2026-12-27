@@ -4,6 +4,7 @@ import { CeoShell } from "./CeoShell";
 import { CoreClockFlow } from "./core/CoreClockFlow";
 import { WorkerApp } from "./core/WorkerApp";
 import { InstallAppButton } from "./InstallPrompt";
+import { LanguageProvider, LanguageToggle, useLang } from "./i18n";
 import { Logo } from "./Logo";
 import { Onboarding } from "./Onboarding";
 import { StoreProvider, useStore } from "./store";
@@ -15,9 +16,11 @@ import { SupervisorSignIn } from "./vision/VisionClockFlow";
 export function App() {
   return (
     <ThemeProvider>
-      <StoreProvider>
-        <AppRouter />
-      </StoreProvider>
+      <LanguageProvider>
+        <StoreProvider>
+          <AppRouter />
+        </StoreProvider>
+      </LanguageProvider>
     </ThemeProvider>
   );
 }
@@ -26,13 +29,16 @@ export default App;
 
 function AppRouter() {
   const { loading, error, settings, session, refresh } = useStore();
+  const { t } = useLang();
 
   if (loading) {
     return (
       <div className="grid min-h-screen place-items-center bg-bg px-4 text-center text-fg">
         <div>
           <Logo size={54} className="mx-auto animate-pulse" />
-          <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-muted">Loading workspace…</p>
+          <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-muted">
+            {t("Loading workspace…", "Nilo-load ang workspace…")}
+          </p>
         </div>
       </div>
     );
@@ -43,10 +49,10 @@ function AppRouter() {
       <div className="grid min-h-screen place-items-center bg-bg px-4 text-center text-fg">
         <div className="max-w-sm rounded-[26px] bg-surface p-6 ring-1 ring-line">
           <ShieldAlert size={28} className="mx-auto text-clay-ink" />
-          <p className="mt-3 text-[16px] font-semibold">Workspace Unavailable</p>
+          <p className="mt-3 text-[16px] font-semibold">{t("Workspace Unavailable", "Hindi Magamit ang Workspace")}</p>
           <p className="mt-1 text-[13px] text-muted">{error}</p>
           <PrimaryButton tone="gold" className="mt-4" onClick={() => void refresh()}>
-            Retry connection
+            {t("Retry connection", "Subukan ulit")}
           </PrimaryButton>
         </div>
       </div>
@@ -63,6 +69,7 @@ function AppRouter() {
 
 function Welcome() {
   const { settings, call } = useStore();
+  const { t } = useLang();
   const [coreClockOpen, setCoreClockOpen] = useState(false);
   const [supSignInOpen, setSupSignInOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -78,7 +85,7 @@ function Welcome() {
       await call("/api/auth/ceo-login", "POST", { pin });
       setAdminOpen(false);
     } catch (err) {
-      setPinErr(err instanceof Error ? err.message : "Invalid administrator passcode");
+      setPinErr(err instanceof Error ? err.message : t("Invalid administrator passcode", "Maling administrator passcode"));
     } finally {
       setBusy(false);
     }
@@ -96,6 +103,7 @@ function Welcome() {
         </div>
         <div className="flex items-center gap-2">
           <InstallAppButton compact />
+          <LanguageToggle />
           <ThemeToggle />
           <button
             type="button"
@@ -106,7 +114,7 @@ function Welcome() {
             }}
             className="flex items-center gap-1.5 rounded-full bg-hero px-4 py-2 text-[12px] font-semibold text-on-hero shadow-sm transition hover:brightness-110"
           >
-            <KeyRound size={14} className="text-gold" /> Admin Sign In
+            <KeyRound size={14} className="text-gold" /> {t("Admin Sign In", "Mag-sign In (Admin)")}
           </button>
         </div>
       </header>
@@ -114,15 +122,17 @@ function Welcome() {
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pb-12 pt-4 sm:px-6">
         <div className="mb-7 max-w-2xl">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-ink">
-            Unified Workforce Portal · Single Backend
+            {t("Unified Workforce Portal · Single Backend", "Pinagsamang Portal ng Tauhan · Isang Backend")}
           </p>
           <h1 className="mt-2 text-[34px] font-semibold leading-[1.08] tracking-tight sm:text-[46px]">
-            Choose your workspace
+            {t("Choose your workspace", "Piliin ang iyong workspace")}
           </h1>
           <p className="mt-2.5 text-[15px] text-muted">
-            Select <strong className="text-fg">ARC-CORE</strong> for office &amp; OJT attendance, or{" "}
-            <strong className="text-fg">ARC-VISION</strong> for field site check-ins, overtime and payroll. Executives only sign in once via{" "}
-            <strong className="text-fg">Admin Sign In</strong>.
+            {t("Select", "Piliin ang")} <strong className="text-fg">ARC-CORE</strong>{" "}
+            {t("for office & OJT attendance, or", "para sa office at OJT attendance, o")}{" "}
+            <strong className="text-fg">ARC-VISION</strong>{" "}
+            {t("for field site check-ins, overtime and payroll. Executives only sign in once via", "para sa site check-in, overtime, at payroll. Isang beses lang magsa-sign in ang executive gamit ang")}{" "}
+            <strong className="text-fg">{t("Admin Sign In", "Mag-sign In (Admin)")}</strong>.
           </p>
         </div>
 
@@ -134,25 +144,28 @@ function Welcome() {
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-hero px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
                   <Building2 size={12} /> ARC-CORE
                 </span>
-                <span className="font-mono text-[11px] text-muted">Office · Part-time · OJT</span>
+                <span className="font-mono text-[11px] text-muted">{t("Office · Part-time · OJT", "Opisina · Part-time · OJT")}</span>
               </div>
-              <h2 className="mt-5 text-[24px] font-semibold tracking-tight">Office &amp; OJT Attendance</h2>
+              <h2 className="mt-5 text-[24px] font-semibold tracking-tight">{t("Office & OJT Attendance", "Attendance sa Opisina at OJT")}</h2>
               <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                Scan your QR ID badge and verify 3D Live Face ID to clock in, clock out, log OJT hours &amp; daily journals, or file leave requests.
+                {t(
+                  "Scan your QR ID badge and verify 3D Live Face ID to clock in, clock out, log OJT hours & daily journals, or file leave requests.",
+                  "I-scan ang iyong QR ID badge at i-verify ang 3D Live Face ID para mag-time in, time out, mag-log ng OJT hours at journal, o mag-file ng leave.",
+                )}
               </p>
               <div className="mt-5 flex flex-wrap gap-2 text-[11px]">
                 <span className="inline-flex items-center gap-1 rounded-full bg-fg/[0.05] px-2.5 py-1 text-fg/80">
-                  <QrCode size={12} className="text-gold-ink" /> QR Badge Clock-In
+                  <QrCode size={12} className="text-gold-ink" /> {t("QR Badge Clock-In", "QR Badge Time-In")}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-fg/[0.05] px-2.5 py-1 text-fg/80">
-                  <ShieldCheck size={12} className="text-gold-ink" /> 3D Liveness Face ID
+                  <ShieldCheck size={12} className="text-gold-ink" /> {t("3D Liveness Face ID", "3D Liveness Face ID")}
                 </span>
               </div>
             </div>
 
             <div className="mt-7 pt-2">
               <PrimaryButton tone="gold" onClick={() => setCoreClockOpen(true)}>
-                Open ARC-CORE Portal <ArrowRight size={17} />
+                {t("Open ARC-CORE Portal", "Buksan ang ARC-CORE Portal")} <ArrowRight size={17} />
               </PrimaryButton>
             </div>
           </div>
@@ -165,26 +178,29 @@ function Welcome() {
                   <HardHat size={12} /> ARC-VISION
                 </span>
                 <span className="font-mono text-[11px] text-on-hero/65">
-                  Field Sites · OT · Payroll
+                  {t("Field Sites · OT · Payroll", "Mga Site · OT · Payroll")}
                 </span>
               </div>
-              <h2 className="mt-5 text-[24px] font-semibold tracking-tight">Field Sites, Crew &amp; Payroll</h2>
+              <h2 className="mt-5 text-[24px] font-semibold tracking-tight">{t("Field Sites, Crew & Payroll", "Mga Site, Tauhan at Payroll")}</h2>
               <p className="mt-2 text-[14px] leading-relaxed text-on-hero/75">
-                Site Managers sign in with Supervisor ID, passcode, 3D Face ID and live site photo to clock crew in/out, manage overtime and file cash advances.
+                {t(
+                  "Site Managers sign in with Supervisor ID, passcode, 3D Face ID and live site photo to clock crew in/out, manage overtime and file cash advances.",
+                  "Mag-sign in ang Site Manager gamit ang Supervisor ID, passcode, 3D Face ID, at larawan ng site para mag-time in/out ng crew, mag-manage ng overtime, at mag-file ng cash advance.",
+                )}
               </p>
               <div className="mt-5 flex flex-wrap gap-2 text-[11px]">
                 <span className="inline-flex items-center gap-1 rounded-full bg-on-hero/[0.08] px-2.5 py-1 text-on-hero/85">
-                  <Users size={12} className="text-gold" /> Crew Attendance &amp; OT
+                  <Users size={12} className="text-gold" /> {t("Crew Attendance & OT", "Attendance at OT ng Crew")}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-on-hero/[0.08] px-2.5 py-1 text-on-hero/85">
-                  <ShieldCheck size={12} className="text-gold" /> Saturday Payroll &amp; Loans
+                  <ShieldCheck size={12} className="text-gold" /> {t("Saturday Payroll & Loans", "Sabado Payroll at Loans")}
                 </span>
               </div>
             </div>
 
             <div className="mt-7 pt-2">
               <PrimaryButton tone="gold" onClick={() => setSupSignInOpen(true)}>
-                Open ARC-VISION Site Manager <ArrowRight size={17} />
+                {t("Open ARC-VISION Site Manager", "Buksan ang ARC-VISION Site Manager")} <ArrowRight size={17} />
               </PrimaryButton>
             </div>
           </div>
@@ -192,27 +208,31 @@ function Welcome() {
       </main>
 
       <footer className="border-t border-line py-4 text-center text-[11px] text-muted">
-        {settings.companyName} · Powered by {settings.appName} ({settings.stationCode}) · Single database across ARC-CORE &amp; ARC-VISION
+        {settings.companyName} · {t("Powered by", "Pinapatakbo ng")} {settings.appName} ({settings.stationCode}) ·{" "}
+        {t("Single database across ARC-CORE & ARC-VISION", "Isang database para sa ARC-CORE at ARC-VISION")}
       </footer>
 
       {coreClockOpen && <CoreClockFlow initialMode="auto" onClose={() => setCoreClockOpen(false)} />}
       {supSignInOpen && <SupervisorSignIn onClose={() => setSupSignInOpen(false)} />}
 
       {adminOpen && (
-        <Sheet title="Unified Executive Sign-In" onClose={() => setAdminOpen(false)} maxWidth="sm:max-w-md">
+        <Sheet title={t("Unified Executive Sign-In", "Executive Sign-In")} onClose={() => setAdminOpen(false)} maxWidth="sm:max-w-md">
           <form onSubmit={signInCeo} className="space-y-4">
             <p className="text-[13px] text-muted">
-              Sign in once with your administrator passcode to switch seamlessly between <strong>All</strong>, <strong>ARC-CORE</strong>, and{" "}
+              {t("Sign in once with your administrator passcode to switch seamlessly between", "Mag-sign in nang isang beses gamit ang administrator passcode para lumipat sa pagitan ng")}{" "}
+              <strong>{t("All", "Lahat")}</strong>, <strong>ARC-CORE</strong>, {t("and", "at")}{" "}
               <strong>ARC-VISION</strong>.
             </p>
             <label className="block">
-              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg/65">Administrator Passcode</span>
+              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg/65">
+                {t("Administrator Passcode", "Passcode ng Administrator")}
+              </span>
               <input
                 autoFocus
                 type="password"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                placeholder="Enter passcode"
+                placeholder={t("Enter passcode", "Ilagay ang passcode")}
                 className={cx(inputCls)}
               />
             </label>
@@ -222,7 +242,7 @@ function Welcome() {
               </p>
             )}
             <PrimaryButton type="submit" tone="gold" disabled={busy || pin.length < 4}>
-              {busy ? "Signing in…" : "Enter Command Center"}
+              {busy ? t("Signing in…", "Nagsa-sign in…") : t("Enter Command Center", "Pumasok sa Command Center")}
             </PrimaryButton>
           </form>
         </Sheet>

@@ -29,6 +29,7 @@ import {
   todayKey,
   type CoreRequestKind,
 } from "../data";
+import { useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   Avatar,
@@ -58,6 +59,7 @@ type Tab = "home" | "progress" | "requests" | "reports" | "profile";
 
 export function WorkerApp() {
   const { meCoreWorker, core, settings, signOut } = useStore();
+  const { t } = useLang();
   const [tab, setTab] = useState<Tab>("home");
   const [clockMode, setClockMode] = useState<"in" | "out" | null>(null);
   const [badgeOpen, setBadgeOpen] = useState(false);
@@ -70,15 +72,15 @@ export function WorkerApp() {
 
   const isOjt = meCoreWorker.role === "ojt";
   const allNav: NavItem<Tab>[] = [
-    { key: "home", label: "Home", icon: Home },
+    { key: "home", label: t("Home", "Tahanan"), icon: Home },
     ...(isClockedIn
       ? [
-          ...(isOjt ? [{ key: "progress" as const, label: "OJT Log", icon: BookOpen }] : []),
-          { key: "requests" as const, label: "Requests", icon: CalendarClock },
-          { key: "reports" as const, label: "Reports", icon: BarChart3 },
+          ...(isOjt ? [{ key: "progress" as const, label: t("OJT Log", "OJT Log"), icon: BookOpen }] : []),
+          { key: "requests" as const, label: t("Requests", "Mga Request"), icon: CalendarClock },
+          { key: "reports" as const, label: t("Reports", "Mga Ulat"), icon: BarChart3 },
         ]
       : []),
-    { key: "profile", label: "Profile", icon: User },
+    { key: "profile", label: t("Profile", "Profile"), icon: User },
   ];
 
   const activeTab: Tab = allNav.some((n) => n.key === tab) ? tab : "home";
@@ -143,6 +145,7 @@ function WorkerHome({
   onShowBadge: () => void;
 }) {
   const { meCoreWorker, core, settings } = useStore();
+  const { t } = useLang();
   const today = todayKey();
   const now = useNow(30000);
   const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -161,8 +164,8 @@ function WorkerHome({
   return (
     <>
       <PageTitle
-        kicker="ARC-CORE · Personal Workspace"
-        title={`Welcome, ${meCoreWorker.name.split(" ")[0]}`}
+        kicker={t("ARC-CORE · Personal Workspace", "ARC-CORE · Personal na Workspace")}
+        title={`${t("Welcome,", "Maligayang pagdating,")} ${meCoreWorker.name.split(" ")[0]}`}
         showMobileLogo
         action={
           <button
@@ -170,7 +173,7 @@ function WorkerHome({
             onClick={onShowBadge}
             className="flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-[12px] font-medium ring-1 ring-line"
           >
-            <QrCode size={14} /> My badge
+            <QrCode size={14} /> {t("My badge", "Aking badge")}
           </button>
         }
       />
@@ -179,17 +182,21 @@ function WorkerHome({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-gold">
-              {todayRec ? (todayRec.timeOut != null ? "Shift complete" : "Active shift") : "Not clocked in"}
+              {todayRec
+                ? todayRec.timeOut != null
+                  ? t("Shift complete", "Tapos na ang shift")
+                  : t("Active shift", "Kasalukuyang shift")
+                : t("Not clocked in", "Hindi pa naka-time in")}
             </p>
             <p className="mt-1 font-mono text-[38px] font-semibold leading-none tracking-tight">
-              {todayRec ? (todayRec.timeIn != null ? fmtTime(todayRec.timeIn) : "On leave") : fmtTime(meCoreWorker.shiftStart)}
+              {todayRec ? (todayRec.timeIn != null ? fmtTime(todayRec.timeIn) : t("On leave", "Naka-leave")) : fmtTime(meCoreWorker.shiftStart)}
             </p>
             <p className="mt-2 text-[12px] text-on-hero/72">
               {todayRec
                 ? todayRec.timeOut != null
-                  ? `Clocked out ${fmtTime(todayRec.timeOut)} · ${fmtHours(workedToday)} logged`
-                  : `${fmtHours(workedToday)} worked today · shift until ${fmtTime(meCoreWorker.shiftEnd)}`
-                : `Scheduled shift ${fmtTime(meCoreWorker.shiftStart)} – ${fmtTime(meCoreWorker.shiftEnd)}`}
+                  ? `${t("Clocked out", "Nag-time out")} ${fmtTime(todayRec.timeOut)} · ${fmtHours(workedToday)}`
+                  : `${fmtHours(workedToday)} ${t("worked today · shift until", "ngayong araw · shift hanggang")} ${fmtTime(meCoreWorker.shiftEnd)}`
+                : `${t("Scheduled shift", "Oras ng shift")} ${fmtTime(meCoreWorker.shiftStart)} – ${fmtTime(meCoreWorker.shiftEnd)}`}
             </p>
           </div>
 
@@ -199,7 +206,7 @@ function WorkerHome({
               onClick={() => onClock("in")}
               className="rounded-full bg-gold px-5 py-3 text-[13px] font-semibold text-on-accent transition hover:brightness-105"
             >
-              Clock in now
+              {t("Clock in now", "Mag-time in ngayon")}
             </button>
           ) : todayRec.timeOut == null ? (
             <button
@@ -207,10 +214,12 @@ function WorkerHome({
               onClick={() => onClock("out")}
               className="rounded-full bg-gold px-5 py-3 text-[13px] font-semibold text-on-accent transition hover:brightness-105"
             >
-              Clock out
+              {t("Clock out", "Mag-time out")}
             </button>
           ) : (
-            <span className="rounded-full bg-gold/20 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-gold">Done for today</span>
+            <span className="rounded-full bg-gold/20 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-gold">
+              {t("Done for today", "Tapos na ngayon")}
+            </span>
           )}
         </div>
       </Card>

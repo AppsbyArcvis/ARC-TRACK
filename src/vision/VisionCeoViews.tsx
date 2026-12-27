@@ -31,6 +31,7 @@ import {
   type VisionOvertime,
   type VisionPerson,
 } from "../data";
+import { useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   ApprovalChip,
@@ -321,6 +322,12 @@ export function VisionTracker() {
           const rec = recMap.get(p.id);
           const sup = p.supervisorId ? visionPeopleById.get(p.supervisorId) : p.kind === "supervisor" ? p : undefined;
           const st = liveStatus(p.id, vision.attendance, vision.overtime, date);
+          const otRec = vision.overtime.find((o) => o.workerId === p.id && o.date === date && o.status === "approved");
+          const hasOverride =
+            rec?.captureMode === "manual-override" ||
+            rec?.outCaptureMode === "manual-override" ||
+            otRec?.startCaptureMode === "manual-override" ||
+            otRec?.endCaptureMode === "manual-override";
           return (
             <button
               key={p.id}
@@ -334,6 +341,11 @@ export function VisionTracker() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="truncate text-[14px] font-semibold">{p.name}</p>
                   {p.kind === "supervisor" && <KindTag kind="supervisor" />}
+                  {hasOverride && (
+                    <span className="rounded-full bg-clay/20 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-clay-ink">
+                      Manual Override
+                    </span>
+                  )}
                 </div>
                 <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
                   <span className={cx("h-2 w-2 rounded-full", LIVE_DOT[st.tone])} />
@@ -353,23 +365,24 @@ export function VisionTracker() {
 
 export function VisionProofSheet({ worker, day, supName, onClose }: { worker: VisionPerson; day: string; supName?: string; onClose: () => void }) {
   const { vision } = useStore();
+  const { t } = useLang();
   const rec = vision.attendance.find((a) => a.workerId === worker.id && a.date === day);
   const ot = vision.overtime.find((o) => o.workerId === worker.id && o.date === day && o.status === "approved");
   return (
-    <Sheet title="Site Verification Proof" onClose={onClose} maxWidth="sm:max-w-lg">
+    <Sheet title={t("Site Verification Proof", "Patunay ng Site Verification")} onClose={onClose} maxWidth="sm:max-w-lg">
       <div className="flex items-center gap-3">
         <Avatar name={worker.name} kind={worker.kind} size={46} photo={worker.avatarPhoto} />
         <div>
           <p className="text-[15px] font-semibold">{worker.name}</p>
           <p className="text-[12px] text-muted">
-            {fmtDate(day, { weekday: "long", month: "short", day: "numeric" })} · recorded by {supName ?? "supervisor"}
+            {fmtDate(day, { weekday: "long", month: "short", day: "numeric" })} · {t("recorded by", "naitala ni")} {supName ?? t("supervisor", "supervisor")}
           </p>
         </div>
       </div>
       {rec && (
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <div>
-            <ProofPhoto id={rec.inPhotoId} alt="Clock-in face" label="Time in" className="aspect-[3/4] rounded-2xl" />
+            <ProofPhoto id={rec.inPhotoId} alt="Clock-in face" label={t("Time in", "Time in")} className="aspect-[3/4] rounded-2xl" />
             <p className="mt-1.5 text-[12px]">
               <span className="font-semibold">{fmtTime(rec.timeIn)}</span>
               <span className="text-muted">
@@ -377,25 +390,47 @@ export function VisionProofSheet({ worker, day, supName, onClose }: { worker: Vi
                 {rec.livenessVerified ? " · 3D Live" : ""}
               </span>
             </p>
+            {rec.captureMode === "manual-override" && (
+              <div className="mt-1 space-y-0.5">
+                <span className="inline-block rounded-full bg-clay/20 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-clay-ink">
+                  Manual Override
+                </span>
+                {rec.overrideReason && <p className="text-[11px] text-clay-ink">{rec.overrideReason}</p>}
+              </div>
+            )}
           </div>
           <div>
-            <ProofPhoto id={rec.outPhotoId} alt="Clock-out face" label="Time out" className="aspect-[3/4] rounded-2xl" />
+            <ProofPhoto id={rec.outPhotoId} alt="Clock-out face" label={t("Time out", "Time out")} className="aspect-[3/4] rounded-2xl" />
             <p className="mt-1.5 text-[12px]">
               <span className="font-semibold">{fmtTime(rec.timeOut)}</span>
               <span className="text-muted">{rec.outScore != null ? ` · ${rec.outScore.toFixed(1)}% match` : ""}</span>
             </p>
+            {rec.outCaptureMode === "manual-override" && (
+              <div className="mt-1 space-y-0.5">
+                <span className="inline-block rounded-full bg-clay/20 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-clay-ink">
+                  Manual Override
+                </span>
+                {rec.outOverrideReason && <p className="text-[11px] text-clay-ink">{rec.outOverrideReason}</p>}
+              </div>
+            )}
           </div>
         </div>
       )}
       {ot && ot.startedAt != null && (
         <>
-          <SectionTitle>Overtime · before &amp; after</SectionTitle>
+          <SectionTitle>{t("Overtime · before & after", "Overtime · bago at pagkatapos")}</SectionTitle>
+          {(ot.startCaptureMode === "manual-override" || ot.endCaptureMode === "manual-override") && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-clay/15 px-3 py-1.5 text-[11px] text-clay-ink">
+              <span className="font-mono font-semibold uppercase">Manual Override</span>
+              {ot.overrideReason && <span>· {ot.overrideReason}</span>}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2.5">
-            <ProofPhoto id={ot.beforePhotoId} alt="Before overtime" label="Before" className="aspect-[4/3] rounded-2xl" />
-            <ProofPhoto id={ot.afterPhotoId} alt="After overtime" label="After" className="aspect-[4/3] rounded-2xl" />
+            <ProofPhoto id={ot.beforePhotoId} alt="Before overtime" label={t("Before", "Bago")} className="aspect-[4/3] rounded-2xl" />
+            <ProofPhoto id={ot.afterPhotoId} alt="After overtime" label={t("After", "Pagkatapos")} className="aspect-[4/3] rounded-2xl" />
           </div>
           <p className="mt-2 text-[12px] text-muted">
-            {fmtTime(ot.startedAt)} – {ot.endedAt != null ? fmtTime(ot.endedAt) : "in progress"} · {ot.reason}
+            {fmtTime(ot.startedAt)} – {ot.endedAt != null ? fmtTime(ot.endedAt) : t("in progress", "kasalukuyan")} · {ot.reason}
           </p>
         </>
       )}

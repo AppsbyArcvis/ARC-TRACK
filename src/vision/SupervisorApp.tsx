@@ -56,6 +56,7 @@ import {
   type VisionOvertime,
   type VisionPerson,
 } from "../data";
+import { useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   ApprovalChip,
@@ -89,6 +90,7 @@ type SheetKind = "cash" | "loan" | "ot" | "detail" | "badge" | "enroll";
 
 export function SupervisorApp() {
   const { meVisionSupervisor: me, visionWorkers, vision, settings, signOut } = useStore();
+  const { t } = useLang();
   const [tab, setTab] = useState<Tab>("site");
   const [flow, setFlow] = useState<{ action: CrewAction; worker?: VisionPerson } | null>(null);
   const [sheet, setSheet] = useState<{ kind: SheetKind; worker?: VisionPerson } | null>(null);
@@ -101,13 +103,13 @@ export function SupervisorApp() {
   const finPendingCount = vision.finance.filter((f) => f.status === "pending").length;
 
   const navItems: NavItem<Tab>[] = [
-    { key: "site", label: "Site Board", icon: HardHat },
-    { key: "crew", label: "Crew", icon: Users, badge: myCrew.length || undefined },
+    { key: "site", label: t("Site Board", "Site Board"), icon: HardHat },
+    { key: "crew", label: t("Crew", "Tauhan"), icon: Users, badge: myCrew.length || undefined },
     { key: "overtime", label: "Overtime", icon: Timer, badge: otReadyCount || undefined },
-    { key: "advances", label: "Advances", icon: Wallet, badge: finPendingCount || undefined },
-    { key: "budget", label: "Budget & Receipts", shortLabel: "Budget", icon: Receipt },
+    { key: "advances", label: t("Advances", "Bale"), icon: Wallet, badge: finPendingCount || undefined },
+    { key: "budget", label: t("Budget & Receipts", "Badyet at Resibo"), shortLabel: t("Budget", "Badyet"), icon: Receipt },
     { key: "payroll", label: "Payroll", icon: Banknote },
-    { key: "notes", label: "Site Log", icon: NotebookPen },
+    { key: "notes", label: t("Site Log", "Talaan"), icon: NotebookPen },
   ];
 
   return (
@@ -199,6 +201,7 @@ function SiteTab({
   onTab: (t: Tab) => void;
 }) {
   const { meVisionSupervisor: me, vision, settings } = useStore();
+  const { t } = useLang();
   const today = todayKey();
   const cur = settings.currency;
   if (!me) return null;
@@ -222,7 +225,7 @@ function SiteTab({
             onClick={() => onSheet("badge", me)}
             className="flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-[12px] font-medium ring-1 ring-line"
           >
-            <QrCode size={14} /> My badge
+            <QrCode size={14} /> {t("My badge", "Aking badge")}
           </button>
         }
       />
@@ -232,20 +235,22 @@ function SiteTab({
           <div className="flex items-center gap-3.5">
             <Avatar name={me.name} kind="supervisor" size={48} photo={me.avatarPhoto} />
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">Manager Self-Shift</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
+                {t("Manager Self-Shift", "Sariling Shift ng Manager")}
+              </p>
               <p className="text-[16px] font-semibold">{me.name}</p>
               <p className="text-[12px] text-on-hero/70">
-                {selfStatus.label} · Est. week net {fmtMoney(myWeekNet, cur, 0)}
+                {selfStatus.label} · {t("Est. week net", "Tantyang sahod ngayong linggo")} {fmtMoney(myWeekNet, cur, 0)}
               </p>
             </div>
           </div>
           {!selfStatus.rec ? (
             <button type="button" onClick={() => onAction("in", me)} className="rounded-full bg-gold px-4 py-2 text-[13px] font-semibold text-on-accent">
-              Clock in
+              {t("Clock in", "Mag-time in")}
             </button>
           ) : selfStatus.rec.timeOut == null ? (
             <button type="button" onClick={() => onAction("out", me)} className="rounded-full bg-on-hero/15 px-4 py-2 text-[13px] font-semibold text-on-hero">
-              Clock out
+              {t("Clock out", "Mag-time out")}
             </button>
           ) : null}
         </div>
@@ -257,28 +262,28 @@ function SiteTab({
           onClick={() => onAction("in")}
           className="flex items-center justify-center gap-2 rounded-[22px] bg-gold py-4 text-[14px] font-semibold text-on-accent shadow-sm transition hover:brightness-105"
         >
-          <LogIn size={18} /> Clock In Crew
+          <LogIn size={18} /> {t("Clock In Crew", "Time In ng Crew")}
         </button>
         <button
           type="button"
           onClick={() => onAction("out")}
           className="flex items-center justify-center gap-2 rounded-[22px] bg-hero py-4 text-[14px] font-semibold text-on-hero shadow-sm"
         >
-          <LogOut size={18} /> Clock Out Crew
+          <LogOut size={18} /> {t("Clock Out Crew", "Time Out ng Crew")}
         </button>
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-2.5">
-        <Stat label="Crew On Site" value={inNow} sub={`of ${workers.length}`} tone="gold" />
-        <Stat label="OT Ready" value={otReady.length} sub="approved today" tone={otReady.length > 0 ? "clay" : "gold"} />
+        <Stat label={t("Crew On Site", "Nasa Site")} value={inNow} sub={t(`of ${workers.length}`, `sa ${workers.length}`)} tone="gold" />
+        <Stat label={t("OT Ready", "Handang OT")} value={otReady.length} sub={t("approved today", "aprubado ngayon")} tone={otReady.length > 0 ? "clay" : "gold"} />
         <button
           type="button"
           onClick={() => onTab("notes")}
           className="flex flex-col justify-between rounded-[24px] bg-surface p-3.5 text-left ring-1 ring-line hover:bg-fg/[0.03]"
         >
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg/60">Site Log</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg/60">{t("Site Log", "Talaan")}</span>
           <span className="mt-2 flex items-center justify-between text-[13px] font-semibold">
-            {vision.notes.length} entries <ChevronRight size={14} />
+            {vision.notes.length} {t("entries", "tala")} <ChevronRight size={14} />
           </span>
         </button>
       </div>
@@ -286,14 +291,14 @@ function SiteTab({
       <SectionTitle
         action={
           <button type="button" onClick={() => onTab("crew")} className="text-[12px] font-semibold text-gold-ink">
-            All crew ({workers.length}) ›
+            {t("All crew", "Lahat ng tauhan")} ({workers.length}) ›
           </button>
         }
       >
-        Today&apos;s Crew Status
+        {t("Today's Crew Status", "Estado ng Crew Ngayon")}
       </SectionTitle>
       {workers.length === 0 ? (
-        <Empty icon={Users}>No workers assigned to your site yet.</Empty>
+        <Empty icon={Users}>{t("No workers assigned to your site yet.", "Wala pang tauhang nakatalaga sa iyong site.")}</Empty>
       ) : (
         <div className="space-y-2">
           {workers.map((w) => {
