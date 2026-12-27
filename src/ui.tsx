@@ -11,7 +11,7 @@ import {
   type VisionPersonKind,
 } from "./data";
 import { InstallAppButton } from "./InstallPrompt";
-import { LanguageToggle, useLang } from "./i18n";
+import { LanguageSelect, useLang } from "./i18n";
 import { Logo } from "./Logo";
 import { usePhotoState } from "./store";
 import { ThemeToggle } from "./theme";
@@ -68,39 +68,55 @@ export function Avatar({
 }
 
 export function RoleTag({ role, dark }: { role: CoreRole; dark?: boolean }) {
+  const { t } = useLang();
+  const label =
+    role === "executive"
+      ? t("Executive", "Ehekutibo")
+      : role === "full-time"
+        ? t("Full-time", "Full-time")
+        : role === "part-time"
+          ? t("Part-time", "Part-time")
+          : "OJT";
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-        dark ? "bg-on-hero/10 text-on-hero/80" : "bg-fg/[0.06] text-fg/82",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium",
+        dark ? "bg-on-hero/10 text-on-hero/85" : "bg-fg/[0.06] text-fg/85",
       )}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: ROLE_META[role].tone }} />
-      {ROLE_META[role].short}
+      {label}
     </span>
   );
 }
 
 export function KindTag({ kind, label, dark }: { kind: VisionPersonKind | "ceo"; label?: string; dark?: boolean }) {
+  const { t } = useLang();
   const tone = KIND_TONE[kind];
+  const defaultLabel =
+    kind === "ceo"
+      ? t("Executive", "Ehekutibo")
+      : kind === "supervisor"
+        ? t("Site Manager", "Site Manager")
+        : t("Crew", "Tauhan");
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-        dark ? "bg-on-hero/10 text-on-hero/80" : "bg-fg/[0.06] text-fg/82",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium",
+        dark ? "bg-on-hero/10 text-on-hero/85" : "bg-fg/[0.06] text-fg/85",
       )}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: tone.bg }} />
-      {label ?? tone.label}
+      {label ?? defaultLabel}
     </span>
   );
 }
 
-export const STATUS_STYLE: Record<CoreAttendanceStatus, { label: string; dot: string; chip: string }> = {
-  "on-time": { label: "On time", dot: "bg-gold", chip: "bg-gold/25 text-gold-ink" },
-  late: { label: "Late", dot: "bg-clay", chip: "bg-clay/20 text-clay-ink" },
-  absent: { label: "Absent", dot: "bg-absent", chip: "bg-absent/15 text-absent-ink" },
-  leave: { label: "On leave", dot: "bg-mauve", chip: "bg-mauve/25 text-mauve-ink" },
+export const STATUS_STYLE: Record<CoreAttendanceStatus, { label: string; labelTl: string; dot: string; chip: string }> = {
+  "on-time": { label: "On time", labelTl: "Nasa oras", dot: "bg-gold", chip: "bg-gold/25 text-gold-ink" },
+  late: { label: "Late", labelTl: "Huli / Late", dot: "bg-clay", chip: "bg-clay/20 text-clay-ink" },
+  absent: { label: "Absent", labelTl: "Liban", dot: "bg-absent", chip: "bg-absent/15 text-absent-ink" },
+  leave: { label: "On leave", labelTl: "Naka-leave", dot: "bg-mauve", chip: "bg-mauve/25 text-mauve-ink" },
 };
 
 export const STATUS_HEX: Record<CoreAttendanceStatus, string> = {
@@ -118,11 +134,12 @@ export const STATUS_TEXT: Record<CoreAttendanceStatus, string> = {
 };
 
 export function StatusChip({ status }: { status: CoreAttendanceStatus | VisionAttendanceStatus }) {
+  const { lang } = useLang();
   const s = STATUS_STYLE[status];
   return (
-    <span className={cx("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium", s.chip)}>
-      <span className={cx("h-1.5 w-1.5 rounded-full", s.dot)} />
-      {s.label}
+    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold", s.chip)}>
+      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", s.dot)} />
+      {lang === "tl" ? s.labelTl : s.label}
     </span>
   );
 }
@@ -133,22 +150,30 @@ const APPROVAL_STYLE: Record<ApprovalStatus | CoreRequestStatus, string> = {
   declined: "bg-absent/15 text-absent-ink",
 };
 export function ApprovalChip({ status }: { status: ApprovalStatus | CoreRequestStatus }) {
-  return <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-medium capitalize", APPROVAL_STYLE[status])}>{status}</span>;
+  const { t } = useLang();
+  const text =
+    status === "pending"
+      ? t("Pending", "Nakabinbin")
+      : status === "approved"
+        ? t("Approved", "Aprubado")
+        : t("Declined", "Tinanggihan");
+  return <span className={cx("whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold", APPROVAL_STYLE[status])}>{text}</span>;
 }
 export const RequestChip = ApprovalChip;
 
-const PHASE_STYLE: Record<OvertimePhase, { label: string; cls: string }> = {
-  pending: { label: "Awaiting approval", cls: "bg-clay/20 text-clay-ink" },
-  declined: { label: "Declined", cls: "bg-absent/15 text-absent-ink" },
-  scheduled: { label: "Approved · scheduled", cls: "bg-mauve/25 text-mauve-ink" },
-  ready: { label: "Ready to start", cls: "bg-gold/25 text-gold-ink" },
-  "in-progress": { label: "OT in progress", cls: "bg-clay text-on-hero" },
-  completed: { label: "Completed", cls: "bg-gold/25 text-gold-ink" },
-  missed: { label: "Not started", cls: "bg-fg/[0.07] text-muted" },
+const PHASE_STYLE: Record<OvertimePhase, { label: string; labelTl: string; cls: string }> = {
+  pending: { label: "Awaiting approval", labelTl: "Naghihintay ng aprobasyon", cls: "bg-clay/20 text-clay-ink" },
+  declined: { label: "Declined", labelTl: "Tinanggihan", cls: "bg-absent/15 text-absent-ink" },
+  scheduled: { label: "Approved · scheduled", labelTl: "Aprubado · naka-iskedyul", cls: "bg-mauve/25 text-mauve-ink" },
+  ready: { label: "Ready to start", labelTl: "Handa nang simulan", cls: "bg-gold/25 text-gold-ink" },
+  "in-progress": { label: "OT in progress", labelTl: "Kasalukuyang OT", cls: "bg-clay text-on-hero" },
+  completed: { label: "Completed", labelTl: "Tapos na", cls: "bg-gold/25 text-gold-ink" },
+  missed: { label: "Not started", labelTl: "Hindi pa nasimulan", cls: "bg-fg/[0.07] text-muted" },
 };
 export function PhaseChip({ phase }: { phase: OvertimePhase }) {
+  const { lang } = useLang();
   const p = PHASE_STYLE[phase];
-  return <span className={cx("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", p.cls)}>{p.label}</span>;
+  return <span className={cx("whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold", p.cls)}>{lang === "tl" ? p.labelTl : p.label}</span>;
 }
 
 export function Ring({
@@ -273,15 +298,15 @@ export function Sheet({
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[12px] font-medium text-fg/75">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-semibold text-fg/80">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] text-muted">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-[12px] text-muted">{hint}</span>}
     </label>
   );
 }
 
 export const inputCls =
-  "w-full rounded-2xl border border-line bg-surface px-3.5 py-3 text-[14px] text-fg placeholder:text-fg/45 focus:border-fg/45 transition";
+  "w-full rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] text-fg placeholder:text-fg/45 focus:border-gold focus:ring-2 focus:ring-gold/25 transition";
 
 export function PrimaryButton({
   children,
@@ -299,11 +324,11 @@ export function PrimaryButton({
   type?: "button" | "submit";
 }) {
   const tones = {
-    hero: "bg-hero text-on-hero hover:opacity-95",
+    hero: "bg-hero text-on-hero border border-line/40 hover:brightness-110",
     gold: "bg-gold text-on-accent hover:brightness-105",
     clay: "bg-clay text-on-hero hover:brightness-105",
-    ghost: "bg-fg/[0.06] text-fg hover:bg-fg/10",
-    absent: "bg-absent/15 text-absent-ink hover:bg-absent/25",
+    ghost: "bg-fg/[0.06] text-fg border border-line hover:bg-fg/10",
+    absent: "bg-absent/15 text-absent-ink border border-absent/30 hover:bg-absent/25",
   };
   return (
     <button
@@ -311,7 +336,7 @@ export function PrimaryButton({
       onClick={onClick}
       disabled={disabled}
       className={cx(
-        "flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-[15px] font-semibold transition active:scale-[0.98] disabled:opacity-35",
+        "flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-[15px] font-semibold leading-snug transition active:scale-[0.98] disabled:opacity-40",
         tones[tone],
         className,
       )}
@@ -322,7 +347,17 @@ export function PrimaryButton({
 }
 
 export function Card({ children, className, dark }: { children: ReactNode; className?: string; dark?: boolean }) {
-  return <div className={cx("rounded-[24px] p-4", dark ? "bg-hero text-on-hero" : "bg-surface ring-1 ring-line", className)}>{children}</div>;
+  return (
+    <div
+      className={cx(
+        "rounded-[22px] p-5",
+        dark ? "border border-white/10 bg-hero text-on-hero" : "border border-line bg-surface",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function ToggleRow({
@@ -340,16 +375,16 @@ export function ToggleRow({
     <button
       type="button"
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-bg/65 p-3 text-left ring-1 ring-line transition hover:bg-bg"
+      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-bg/65 p-3.5 text-left transition hover:bg-bg"
     >
-      <div>
-        <p className="text-[13px] font-medium">{title}</p>
-        <p className="text-[11px] text-fg/65">{subtitle}</p>
+      <div className="min-w-0">
+        <p className="text-[14px] font-semibold">{title}</p>
+        <p className="mt-0.5 text-[12.5px] leading-snug text-fg/70">{subtitle}</p>
       </div>
       <span
         className={cx(
           "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors",
-          checked ? "bg-gold" : "bg-fg/20",
+          checked ? "bg-gold" : "bg-fg/25",
         )}
       >
         <span
@@ -377,10 +412,10 @@ export function PageTitle({
   void showMobileLogo;
   return (
     <header className="mb-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-fg/62 sm:text-[12px]">{kicker}</p>
-          <h1 className="mt-0.5 text-[24px] font-semibold leading-tight tracking-tight sm:text-[30px]">{title}</h1>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-fg/65">{kicker}</p>
+          <h1 className="mt-0.5 text-[26px] font-bold leading-tight tracking-tight sm:text-[32px]">{title}</h1>
         </div>
         {action && <div className="hidden shrink-0 items-center gap-2 sm:flex">{action}</div>}
       </div>
@@ -395,8 +430,8 @@ export function PageHeader({ kicker, title, action }: { kicker: string; title: s
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-2.5 mt-6 flex items-center justify-between gap-2">
-      <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-fg/65">{children}</h2>
+    <div className="mb-3 mt-6 flex items-center justify-between gap-2">
+      <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-fg/70">{children}</h2>
       {action}
     </div>
   );
@@ -415,21 +450,21 @@ export function Stat({
 }) {
   const dot = { gold: "bg-gold", clay: "bg-clay", mauve: "bg-mauve", absent: "bg-absent" }[tone ?? "gold"];
   return (
-    <div className="rounded-[24px] bg-surface p-3.5 ring-1 ring-line sm:p-4">
-      <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-fg/60">
+    <div className="rounded-[22px] border border-line bg-surface p-4">
+      <p className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-fg/65">
         <span className={cx("h-2 w-2 shrink-0 rounded-full", dot)} />
         <span className="truncate">{label}</span>
       </p>
-      <p className="mt-2 truncate font-mono text-[20px] font-semibold leading-none tracking-tight tabular-nums sm:text-[26px]">{value}</p>
-      {sub && <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-muted sm:text-[12px]">{sub}</p>}
+      <p className="mt-2 truncate font-mono text-[22px] font-semibold leading-none tracking-tight tabular-nums sm:text-[26px]">{value}</p>
+      {sub && <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-muted">{sub}</p>}
     </div>
   );
 }
 
 export function Empty({ children, icon: Icon }: { children: ReactNode; icon?: ComponentType<{ size?: number; className?: string }> }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-[20px] border border-dashed border-line px-4 py-8 text-center text-[13px] text-muted">
-      {Icon && <Icon size={22} className="text-fg/35" />}
+    <div className="flex flex-col items-center gap-2 rounded-[20px] border border-dashed border-line px-4 py-8 text-center text-[14px] text-muted">
+      {Icon && <Icon size={24} className="text-fg/35" />}
       {children}
     </div>
   );
@@ -437,41 +472,42 @@ export function Empty({ children, icon: Icon }: { children: ReactNode; icon?: Co
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null;
-  return <p className="rounded-2xl bg-clay/15 px-3.5 py-2.5 text-[12px] font-medium text-clay-ink">{children}</p>;
+  return <p className="rounded-2xl border border-clay/35 bg-clay/15 px-4 py-3 text-[13px] font-medium text-clay-ink">{children}</p>;
 }
 
 /** Lazily loaded proof photo stored by id on the server / IndexedDB (or inline data URL). */
 export function ProofPhoto({ id, alt, className, label }: { id?: string; alt: string; className?: string; label?: string }) {
+  const { t } = useLang();
   const { src, loading, expired, expiresLabel } = usePhotoState(id);
   return (
-    <div className={cx("relative overflow-hidden bg-fg/[0.06]", className)}>
+    <div className={cx("relative overflow-hidden border border-line/60 bg-fg/[0.06]", className)}>
       {src ? (
         <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
-        <div className="absolute inset-0 grid place-items-center px-3 text-center text-fg/45">
-          <div className="flex flex-col items-center gap-1 text-[10px]">
+        <div className="absolute inset-0 grid place-items-center px-3 text-center text-fg/50">
+          <div className="flex flex-col items-center gap-1 text-[11px]">
             <ImageOff size={18} />
             {expired ? (
               <>
-                <span className="font-semibold text-fg/65">Face Token Expired</span>
-                <span className="text-[9px] text-muted">Auto-purged end of month</span>
+                <span className="font-semibold text-fg/75">{t("Expired (month-end)", "Nag-expire (katapusan ng buwan)")}</span>
+                <span className="text-[10px] text-muted">{t("Auto-purged end of month", "Awtomatikong binubura")}</span>
               </>
             ) : loading ? (
-              "Loading…"
+              t("Loading…", "Nilo-load…")
             ) : (
-              "No photo"
+              t("No photo", "Walang larawan")
             )}
           </div>
         </div>
       )}
       {label && (
-        <span className="absolute left-2 top-2 rounded-full bg-hero/80 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-on-hero backdrop-blur">
+        <span className="absolute left-2 top-2 rounded-lg bg-hero/85 px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-on-hero backdrop-blur">
           {label}
         </span>
       )}
       {src && expiresLabel && (
-        <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-medium text-on-hero backdrop-blur">
-          Token · exp {expiresLabel}
+        <span className="absolute bottom-2 right-2 rounded-lg bg-black/65 px-2 py-0.5 font-mono text-[10px] font-medium text-on-hero backdrop-blur">
+          {t("Token · exp", "Token · exp")} {expiresLabel}
         </span>
       )}
     </div>
@@ -526,8 +562,8 @@ export function ResponsiveShell<K extends string>({
               <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-fg/60">{companyName}</p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <LanguageToggle />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageSelect compact />
             <ThemeToggle />
           </div>
         </div>
@@ -544,8 +580,8 @@ export function ResponsiveShell<K extends string>({
                   type="button"
                   onClick={() => onSelect(item.key)}
                   className={cx(
-                    "flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-[14px] font-medium transition",
-                    active ? "bg-hero text-on-hero shadow-sm" : "text-fg/75 hover:bg-fg/[0.06] hover:text-fg",
+                    "flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-[14.5px] font-semibold transition",
+                    active ? "bg-hero text-on-hero shadow-sm" : "text-fg/78 hover:bg-fg/[0.06] hover:text-fg",
                   )}
                 >
                   <span className="flex items-center gap-3">
@@ -553,7 +589,7 @@ export function ResponsiveShell<K extends string>({
                     {item.label}
                   </span>
                   {item.badge ? (
-                    <span className={cx("rounded-full px-2 py-0.5 font-mono text-[11px]", active ? "bg-gold text-on-accent" : "bg-clay text-on-hero")}>
+                    <span className={cx("rounded-full px-2 py-0.5 font-mono text-[11.5px]", active ? "bg-gold text-on-accent" : "bg-clay text-on-hero")}>
                       {item.badge}
                     </span>
                   ) : null}
@@ -562,7 +598,7 @@ export function ResponsiveShell<K extends string>({
             })}
           </nav>
         ) : (
-          <div className="mt-6 rounded-2xl border border-dashed border-line p-3.5 text-[12px] text-fg/70">
+          <div className="mt-6 rounded-2xl border border-dashed border-line p-3.5 text-[13px] text-fg/75">
             {t(
               "Complete verification to unlock all workspace tabs.",
               "Tapusin ang verification para mabuksan ang lahat ng tab ng workspace.",
@@ -572,20 +608,20 @@ export function ResponsiveShell<K extends string>({
 
         <div className="mt-auto space-y-3 pt-4">
           {sidebarFooter}
-          <div className="flex items-center gap-2.5 rounded-2xl bg-bg/80 p-2.5 ring-1 ring-line">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-bg/80 p-2.5">
             <Avatar name={user.name} kind={user.kind} role={user.role} size={36} photo={user.photo} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold">{user.name}</p>
-              <p className="truncate text-[11px] text-fg/65">{user.subtitle}</p>
+              <p className="truncate text-[13.5px] font-semibold">{user.name}</p>
+              <p className="truncate text-[11.5px] text-fg/70">{user.subtitle}</p>
             </div>
             <button
               type="button"
               onClick={onSignOut}
               aria-label={t("Sign out", "Mag-sign out")}
               title={t("Sign out", "Mag-sign out")}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fg/[0.06] text-fg/75 hover:bg-fg/12"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line/60 bg-fg/[0.06] text-fg/80 hover:bg-fg/12"
             >
-              <LogOut size={14} />
+              <LogOut size={15} />
             </button>
           </div>
         </div>
@@ -596,53 +632,53 @@ export function ResponsiveShell<K extends string>({
         <div className="sticky top-0 z-20 space-y-2 border-b border-line bg-bg/92 px-4 py-2.5 backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Logo size={26} />
+              <Logo size={28} />
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-bold leading-none tracking-tight">{appName}</p>
-                <p className="truncate font-mono text-[9px] uppercase tracking-[0.12em] text-fg/60">{companyName}</p>
+                <p className="truncate text-[14px] font-bold leading-none tracking-tight">{appName}</p>
+                <p className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-fg/65">{companyName}</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <InstallAppButton compact />
-              <LanguageToggle />
+              <LanguageSelect compact />
               <ThemeToggle />
               <button
                 type="button"
                 onClick={onSignOut}
-                className="flex items-center gap-1.5 rounded-full bg-surface py-1 pl-1 pr-2.5 ring-1 ring-line"
+                className="flex items-center gap-1.5 rounded-xl border border-line bg-surface py-1 pl-1 pr-2.5"
                 aria-label={t("Sign out", "Mag-sign out")}
                 title={t("Sign out", "Mag-sign out")}
               >
                 <Avatar name={user.name} kind={user.kind} role={user.role} size={28} photo={user.photo} />
-                <LogOut size={13} className="text-fg/70" />
+                <LogOut size={14} className="text-fg/75" />
               </button>
             </div>
           </div>
           {workspaceSwitcher && <div className="mx-auto max-w-5xl">{workspaceSwitcher}</div>}
         </div>
-        <div key={activeKey} className="anim-fade mx-auto w-full max-w-5xl px-4 pb-36 pt-4 sm:px-8 lg:pb-12 lg:pt-8">
+        <div key={activeKey} className="anim-fade mx-auto w-full max-w-5xl px-4 pb-36 pt-5 sm:px-8 lg:pb-12 lg:pt-8">
           {children}
         </div>
       </main>
 
       {/* Mobile / Tablet floating bottom pill nav */}
       {showNav && (
-        <nav className="anim-rise fixed inset-x-2 bottom-3 z-30 mx-auto flex max-w-lg rounded-[26px] bg-hero/95 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_12px_40px_-12px_rgba(18,20,23,0.65)] backdrop-blur lg:hidden">
-          {mobileItems.map((t) => {
-            const active = activeKey === t.key;
+        <nav className="anim-rise fixed inset-x-2 bottom-3 z-30 mx-auto flex max-w-lg rounded-[22px] border border-white/10 bg-hero/95 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_12px_40px_-12px_rgba(18,20,23,0.65)] backdrop-blur lg:hidden">
+          {mobileItems.map((tItem) => {
+            const active = activeKey === tItem.key;
             return (
               <button
-                key={t.key}
+                key={tItem.key}
                 type="button"
-                onClick={() => onSelect(t.key)}
+                onClick={() => onSelect(tItem.key)}
                 className={cx(
-                  "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[20px] px-0.5 py-2 text-[9.5px] font-medium leading-tight tracking-tight transition",
-                  active ? "bg-gold text-on-accent" : "text-on-hero/72",
+                  "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-semibold leading-tight tracking-tight transition",
+                  active ? "bg-gold text-on-accent" : "text-on-hero/78",
                 )}
               >
-                <t.icon size={17} strokeWidth={active ? 2.3 : 1.8} />
-                <span className="max-w-full truncate">{t.shortLabel ?? t.label}</span>
-                {t.badge ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-clay" /> : null}
+                <tItem.icon size={18} strokeWidth={active ? 2.3 : 1.8} />
+                <span className="max-w-full truncate">{tItem.shortLabel ?? tItem.label}</span>
+                {tItem.badge ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-clay" /> : null}
               </button>
             );
           })}

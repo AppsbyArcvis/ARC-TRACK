@@ -10,6 +10,7 @@ import {
   Download,
   HardHat,
   KeyRound,
+  Languages,
   LayoutDashboard,
   QrCode,
   Receipt,
@@ -38,7 +39,7 @@ import {
   weekEndFor,
   weekLabel,
 } from "./data";
-import { useLang } from "./i18n";
+import { LanguageSelect, useLang } from "./i18n";
 import { useStore, type CeoWorkspace } from "./store";
 import {
   Avatar,
@@ -239,6 +240,7 @@ function CombinedHome({
   onOpenApprovals: () => void;
 }) {
   const { settings, ceo, core, vision, visionWorkers, visionSupervisors } = useStore();
+  const { t } = useLang();
   const today = todayKey();
   const weekEnd = weekEndFor(today);
   const now = useNow(30000);
@@ -260,49 +262,57 @@ function CombinedHome({
 
   return (
     <>
-      <PageTitle kicker={`Single Sign-On · ${settings.companyName}`} title="Executive Command Center" showMobileLogo />
+      <PageTitle
+        kicker={`${t("Single Sign-On", "Isang Sign-In")} · ${settings.companyName}`}
+        title={t("Executive Command Center", "Executive Command Center")}
+        showMobileLogo
+      />
 
       <BudgetAlertBanner onOpenBudget={() => onJumpVision("budget")} compact />
 
       {ceoWorker && (
-        <Card dark className="mb-4 flex flex-wrap items-center justify-between gap-4 border-0 p-5">
+        <Card dark className="mb-4 flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="flex min-w-0 items-center gap-3.5">
             <Avatar name={ceoWorker.name} kind="ceo" size={48} photo={ceoWorker.avatarPhoto} />
             <div className="min-w-0">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">CEO Daily Shift</p>
-              <p className="truncate text-[17px] font-semibold">{ceoWorker.name}</p>
-              <p className="text-[12px] text-on-hero/72">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">
+                {t("CEO Daily Shift", "Araw-araw na Shift ng CEO")}
+              </p>
+              <p className="truncate text-[18px] font-semibold">{ceoWorker.name}</p>
+              <p className="text-[13px] text-on-hero/78">
                 {ceoRec
                   ? ceoRec.timeOut != null
-                    ? `Completed · ${fmtTime(ceoRec.timeIn)} – ${fmtTime(ceoRec.timeOut)}`
-                    : `Clocked in at ${fmtTime(ceoRec.timeIn)} · ${fmtHours(coreWorkedMinutes(ceoRec, nowMins))} elapsed`
-                  : "Not clocked in yet"}
+                    ? `${t("Completed", "Tapos na")} · ${fmtTime(ceoRec.timeIn)} – ${fmtTime(ceoRec.timeOut)}`
+                    : `${t("Clocked in at", "Nag-time in noong")} ${fmtTime(ceoRec.timeIn)} · ${fmtHours(coreWorkedMinutes(ceoRec, nowMins))} ${t("elapsed", "lumipas")}`
+                  : t("Not clocked in yet", "Hindi pa naka-time in")}
               </p>
             </div>
           </div>
           {!ceoRec ? (
-            <button type="button" onClick={() => setCeoClockAction("in")} className="rounded-full bg-gold px-4 py-2 text-[13px] font-semibold text-on-accent">
-              Clock in
+            <button type="button" onClick={() => setCeoClockAction("in")} className="h-10 rounded-xl bg-gold px-4 text-[13.5px] font-semibold text-on-accent">
+              {t("Clock in", "Mag-time in")}
             </button>
           ) : ceoRec.timeOut == null ? (
-            <button type="button" onClick={() => setCeoClockAction("out")} className="rounded-full bg-on-hero/15 px-4 py-2 text-[13px] font-semibold text-on-hero">
-              Clock out
+            <button type="button" onClick={() => setCeoClockAction("out")} className="h-10 rounded-xl border border-on-hero/20 bg-on-hero/15 px-4 text-[13.5px] font-semibold text-on-hero">
+              {t("Clock out", "Mag-time out")}
             </button>
           ) : (
-            <span className="rounded-full bg-gold/20 px-3 py-1 font-mono text-[11px] font-semibold text-gold">Shift Complete</span>
+            <span className="rounded-xl bg-gold/20 px-3 py-1.5 font-mono text-[12px] font-semibold text-gold">
+              {t("Shift Complete", "Tapos na ang Shift")}
+            </span>
           )}
         </Card>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="CORE Today" value={coreTodayRecs.length} sub={`of ${core.workers.length} office & OJT`} tone="gold" />
-        <Stat label="VISION Today" value={visionTodayRecs.length} sub={`across ${visionSupervisors.length} field sites`} tone="gold" />
-        <Stat label="Week Payroll" value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} />
+        <Stat label={t("CORE Today", "CORE Ngayon")} value={coreTodayRecs.length} sub={t(`of ${core.workers.length} office & OJT`, `sa ${core.workers.length} opisina at OJT`)} tone="gold" />
+        <Stat label={t("VISION Today", "VISION Ngayon")} value={visionTodayRecs.length} sub={t(`across ${visionSupervisors.length} field sites`, `sa ${visionSupervisors.length} na site`)} tone="gold" />
+        <Stat label={t("Week Payroll", "Lingguhang Payroll")} value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} />
         <button type="button" onClick={onOpenApprovals} className="text-left">
           <Stat
-            label="Approvals"
+            label={t("Approvals", "Mga Aprobasyon")}
             value={totalPending}
-            sub={`${corePending} leave · ${visionOtPending} OT · ${visionFinPending} finance`}
+            sub={t(`${corePending} leave · ${visionOtPending} OT · ${visionFinPending} finance`, `${corePending} leave · ${visionOtPending} OT · ${visionFinPending} bale/loan`)}
             tone={totalPending > 0 ? "clay" : "gold"}
           />
         </button>
@@ -311,51 +321,53 @@ function CombinedHome({
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <Card className="flex flex-col justify-between p-5">
           <div>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-fg/[0.06] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em]">
-                <Building2 size={12} className="text-gold-ink" /> ARC-CORE Division
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-fg/[0.06] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.1em]">
+                <Building2 size={13} className="text-gold-ink" /> {t("ARC-CORE Division", "Dibisyong ARC-CORE")}
               </span>
-              <span className="font-mono text-[12px] text-muted">{core.workers.length} personnel</span>
+              <span className="font-mono text-[12px] text-muted">{core.workers.length} {t("personnel", "tauhan")}</span>
             </div>
-            <h3 className="mt-3 text-[19px] font-semibold">Office, Part-time &amp; OJT</h3>
-            <p className="mt-1 text-[13px] text-muted">
-              {core.workers.filter((w) => w.role === "ojt").length} OJT trainees · {corePending} pending attendance request{corePending === 1 ? "" : "s"}.
+            <h3 className="mt-3 text-[20px] font-bold">{t("Office, Part-time & OJT", "Opisina, Part-time at OJT")}</h3>
+            <p className="mt-1 text-[13.5px] text-muted">
+              {core.workers.filter((w) => w.role === "ojt").length} {t("OJT trainees", "OJT trainee")} · {corePending}{" "}
+              {t(`pending attendance request${corePending === 1 ? "" : "s"}.`, "nakabinbing request sa attendance.")}
             </p>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <PrimaryButton tone="hero" className="flex-1 py-2.5 text-[13px]" onClick={() => onJumpCore("overview")}>
-              Open ARC-CORE
+            <PrimaryButton tone="hero" className="min-w-[160px] flex-1" onClick={() => onJumpCore("overview")}>
+              {t("Open ARC-CORE", "Buksan ang ARC-CORE")}
             </PrimaryButton>
-            <button type="button" onClick={() => onJumpCore("reports")} className="rounded-full bg-fg/[0.06] px-4 py-2.5 text-[12px] font-semibold hover:bg-fg/10">
-              Reports
+            <button type="button" onClick={() => onJumpCore("reports")} className="min-h-[46px] rounded-2xl border border-line bg-fg/[0.06] px-4 text-[13.5px] font-semibold hover:bg-fg/10">
+              {t("Reports", "Mga Ulat")}
             </button>
           </div>
         </Card>
 
         <Card className="flex flex-col justify-between p-5">
           <div>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/20 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-ink">
-                <HardHat size={12} /> ARC-VISION Division
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-gold/20 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-ink">
+                <HardHat size={13} /> {t("ARC-VISION Division", "Dibisyong ARC-VISION")}
               </span>
               <span className="font-mono text-[12px] text-muted">
-                {visionSupervisors.length} sites · {visionWorkers.length} crew
+                {visionSupervisors.length} {t("sites", "site")} · {visionWorkers.length} {t("crew", "tauhan")}
               </span>
             </div>
-            <h3 className="mt-3 text-[19px] font-semibold">Sites, Overtime &amp; Payroll</h3>
-            <p className="mt-1 text-[13px] text-muted">
-              {visionOtPending} OT &amp; {visionFinPending} finance pending · {fmtMoney(weeklyNet, cur, 0)} net payroll this week.
+            <h3 className="mt-3 text-[20px] font-bold">{t("Sites, Overtime & Payroll", "Mga Site, Overtime at Payroll")}</h3>
+            <p className="mt-1 text-[13.5px] text-muted">
+              {visionOtPending} OT · {visionFinPending} {t("finance pending", "nakabinbing bale/loan")} · {fmtMoney(weeklyNet, cur, 0)}{" "}
+              {t("net payroll this week.", "kabuuang sahod ngayong linggo.")}
             </p>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <PrimaryButton tone="gold" className="flex-1 py-2.5 text-[13px]" onClick={() => onJumpVision("overview")}>
-              Open ARC-VISION
+            <PrimaryButton tone="gold" className="min-w-[160px] flex-1" onClick={() => onJumpVision("overview")}>
+              {t("Open ARC-VISION", "Buksan ang ARC-VISION")}
             </PrimaryButton>
-            <button type="button" onClick={() => onJumpVision("budget")} className="rounded-full bg-fg/[0.06] px-4 py-2.5 text-[12px] font-semibold hover:bg-fg/10">
-              Budget &amp; BOM
+            <button type="button" onClick={() => onJumpVision("budget")} className="min-h-[46px] rounded-2xl border border-line bg-fg/[0.06] px-4 text-[13.5px] font-semibold hover:bg-fg/10">
+              {t("Budget & BOM", "Badyet at BOM")}
             </button>
-            <button type="button" onClick={() => onJumpVision("payroll")} className="rounded-full bg-fg/[0.06] px-4 py-2.5 text-[12px] font-semibold hover:bg-fg/10">
-              Payroll Sheet
+            <button type="button" onClick={() => onJumpVision("payroll")} className="min-h-[46px] rounded-2xl border border-line bg-fg/[0.06] px-4 text-[13.5px] font-semibold hover:bg-fg/10">
+              {t("Payroll Sheet", "Payroll")}
             </button>
           </div>
         </Card>
@@ -376,6 +388,7 @@ function CombinedHome({
 
 function UnifiedApprovals() {
   const { core, vision } = useStore();
+  const { t } = useLang();
   const [scope, setScope] = useState<"core" | "overtime" | "cash-advance" | "loan">("core");
   const [onlyPending, setOnlyPending] = useState(true);
 
@@ -387,13 +400,13 @@ function UnifiedApprovals() {
   return (
     <>
       <PageTitle
-        kicker="Unified Approvals Inbox"
-        title="CORE & VISION Requests"
+        kicker={t("Unified Approvals Inbox", "Pinagsamang Inbox ng Aprobasyon")}
+        title={t("CORE & VISION Requests", "Mga Request ng CORE at VISION")}
         showMobileLogo
         action={
-          <label className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-[12px] font-medium text-fg/75 ring-1 ring-line">
+          <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[13px] font-medium text-fg/80">
             <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="h-4 w-4 accent-[var(--gold)]" />
-            Pending only
+            {t("Pending only", "Nakabinbin lang")}
           </label>
         }
       />
@@ -402,10 +415,10 @@ function UnifiedApprovals() {
         value={scope}
         onChange={setScope}
         options={[
-          { value: "core", label: "CORE Leave/Late", badge: cCore || undefined },
+          { value: "core", label: t("CORE Leave/Late", "CORE Leave/Late"), badge: cCore || undefined },
           { value: "overtime", label: "VISION OT", badge: cOt || undefined },
-          { value: "cash-advance", label: "Cash Advance", badge: cCa || undefined },
-          { value: "loan", label: "Loans", badge: cLoan || undefined },
+          { value: "cash-advance", label: t("Cash Advance", "Bale"), badge: cCa || undefined },
+          { value: "loan", label: t("Loans", "Pautang"), badge: cLoan || undefined },
         ]}
       />
 
@@ -419,17 +432,18 @@ function UnifiedApprovals() {
 }
 
 function CoreRequestsPage() {
+  const { t } = useLang();
   const [onlyPending, setOnlyPending] = useState(true);
   return (
     <>
       <PageTitle
-        kicker="ARC-CORE · Attendance Notices"
-        title="Leave, Late & Absence"
+        kicker={t("ARC-CORE · Attendance Notices", "ARC-CORE · Mga Abiso sa Attendance")}
+        title={t("Leave, Late & Absence", "Leave, Late at Pagliban")}
         showMobileLogo
         action={
-          <label className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-[12px] font-medium text-fg/75 ring-1 ring-line">
+          <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[13px] font-medium text-fg/80">
             <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="h-4 w-4 accent-[var(--gold)]" />
-            Pending only
+            {t("Pending only", "Nakabinbin lang")}
           </label>
         }
       />
@@ -454,6 +468,7 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
     importBackupJson,
     factoryReset,
   } = useStore();
+  const { t } = useLang();
 
   const [orgForm, setOrgForm] = useState({
     appName: settings.appName,
@@ -601,202 +616,294 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
 
   return (
     <>
-      <PageTitle kicker="Unified Settings · CORE + VISION" title="Workspace & Security" showMobileLogo />
+      <PageTitle
+        kicker={t("Unified Settings · CORE + VISION", "Mga Setting · CORE + VISION")}
+        title={t("Workspace & Security", "Workspace at Seguridad")}
+        showMobileLogo
+      />
+
+      {/* Explicit Language Selector Card */}
+      <Card className="mb-5 flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-fg/[0.05] text-gold-ink">
+            <Languages size={18} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-[16px] font-bold">{t("Language / Wika", "Wika / Language")}</h3>
+            <p className="text-[13px] text-muted">
+              {t(
+                "Switch the entire app interface between English and Tagalog.",
+                "Ilipat ang buong wika ng app sa English o Tagalog.",
+              )}
+            </p>
+          </div>
+        </div>
+        <LanguageSelect />
+      </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Organization & Division Policy */}
         <Card className="space-y-4 p-5">
-          <h3 className="text-[16px] font-semibold">Organization &amp; Division Policies</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Platform name">
+          <h3 className="text-[17px] font-bold">{t("Organization & Division Policies", "Mga Patakaran ng Organisasyon")}</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={t("Platform name", "Pangalan ng platform")}>
               <input value={orgForm.appName} onChange={(e) => setOrgForm({ ...orgForm, appName: e.target.value })} className={inputCls} />
             </Field>
-            <Field label="Company name">
+            <Field label={t("Company name", "Pangalan ng kumpanya")}>
               <input value={orgForm.companyName} onChange={(e) => setOrgForm({ ...orgForm, companyName: e.target.value })} className={inputCls} />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Station code">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={t("Station code", "Code ng istasyon")}>
               <input value={orgForm.stationCode} onChange={(e) => setOrgForm({ ...orgForm, stationCode: e.target.value.toUpperCase() })} className={cx(inputCls, "font-mono")} />
             </Field>
-            <Field label="Email domain (CORE)">
+            <Field label={t("Email domain (CORE)", "Email domain (CORE)")}>
               <input value={orgForm.emailDomain} onChange={(e) => setOrgForm({ ...orgForm, emailDomain: e.target.value })} className={inputCls} />
             </Field>
           </div>
-          <Field label="Office address">
+          <Field label={t("Office address", "Address ng opisina")}>
             <input value={orgForm.officeAddress} onChange={(e) => setOrgForm({ ...orgForm, officeAddress: e.target.value })} className={inputCls} />
           </Field>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Field label="Grace (min)">
+            <Field label={t("Grace (min)", "Palugit (min)")}>
               <input type="number" min={0} max={60} value={orgForm.graceMinutes} onChange={(e) => setOrgForm({ ...orgForm, graceMinutes: Math.max(0, Number(e.target.value) || 0) })} className={cx(inputCls, "font-mono")} />
             </Field>
-            <Field label="OJT Hours">
+            <Field label={t("OJT Hours", "Oras ng OJT")}>
               <input type="number" min={1} value={orgForm.ojtRequiredHours} onChange={(e) => setOrgForm({ ...orgForm, ojtRequiredHours: Math.max(1, Number(e.target.value) || 600) })} className={cx(inputCls, "font-mono")} />
             </Field>
-            <Field label="Currency">
+            <Field label={t("Currency", "Pera")}>
               <input value={orgForm.currency} onChange={(e) => setOrgForm({ ...orgForm, currency: e.target.value || "₱" })} className={cx(inputCls, "font-mono")} />
             </Field>
-            <Field label="Days/Wk">
+            <Field label={t("Days/Wk", "Araw/Linggo")}>
               <input type="number" min={1} max={7} value={orgForm.workDaysPerWeek} onChange={(e) => setOrgForm({ ...orgForm, workDaysPerWeek: Math.max(1, Math.min(7, Number(e.target.value) || 6)) })} className={cx(inputCls, "font-mono")} />
             </Field>
           </div>
           <ToggleRow
-            title="Enforce Wednesday cash-advance cutoff (VISION)"
-            subtitle="Requests must be filed Sunday–Tuesday before Wednesday release"
+            title={t("Enforce Wednesday cash-advance cutoff (VISION)", "Ipatupad ang cut-off ng bale tuwing Miyerkules (VISION)")}
+            subtitle={t(
+              "Requests must be filed Sunday–Tuesday before Wednesday release",
+              "Kailangang mag-file Linggo–Martes bago ang bigayan sa Miyerkules",
+            )}
             checked={orgForm.cashAdvanceWednesdayOnly}
             onChange={(v) => setOrgForm({ ...orgForm, cashAdvanceWednesdayOnly: v })}
           />
 
           <div className="space-y-2.5 border-t border-line pt-4">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Shared Biometric Guards</p>
+            <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.1em] text-muted">
+              {t("Shared Biometric Guards", "Seguridad sa Biometrics")}
+            </p>
             <ToggleRow
-              title="Require 128-D face verification"
-              subtitle="Reject unrecognized faces across both CORE & VISION"
+              title={t("Require 128-D face verification", "I-require ang 128-D face verification")}
+              subtitle={t(
+                "Reject unrecognized faces across both CORE & VISION",
+                "Tanggihan ang hindi kilalang mukha sa CORE at VISION",
+              )}
               checked={orgForm.requireFaceMatch}
               onChange={(v) => setOrgForm({ ...orgForm, requireFaceMatch: v })}
             />
             {orgForm.requireFaceMatch && (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {(["strict", "standard"] as const).map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setOrgForm({ ...orgForm, faceStrictness: s })}
                     className={cx(
-                      "rounded-2xl p-2.5 text-left text-[12px] font-semibold capitalize ring-1 transition",
-                      orgForm.faceStrictness === s ? "bg-hero text-gold ring-hero" : "bg-fg/[0.04] ring-line",
+                      "rounded-xl border p-3 text-left text-[13px] font-semibold transition",
+                      orgForm.faceStrictness === s
+                        ? "border-hero bg-hero text-gold"
+                        : "border-line bg-fg/[0.04] text-fg/80 hover:bg-fg/[0.08]",
                     )}
                   >
-                    {s} threshold
+                    {s === "strict"
+                      ? t("Strict threshold", "Mahigpit (Strict)")
+                      : t("Standard threshold", "Katamtaman (Standard)")}
                   </button>
                 ))}
               </div>
             )}
             <ToggleRow
-              title="3D active parallax liveness check"
-              subtitle="Requires multi-pose live movement & blocks flat screen replays"
+              title={t("3D active parallax liveness check", "3D active parallax liveness check")}
+              subtitle={t(
+                "Requires multi-pose live movement & blocks flat screen replays",
+                "Kailangan ng totoong galaw at hinaharang ang larawan sa screen",
+              )}
               checked={orgForm.requireLiveness}
               onChange={(v) => setOrgForm({ ...orgForm, requireLiveness: v })}
             />
             <ToggleRow
-              title="Auto-enroll biometrics on first scan"
-              subtitle="If enabled, unenrolled personnel capture 5-sample Face ID on first shift"
+              title={t("Auto-enroll biometrics on first scan", "Awtomatikong mag-enroll sa unang scan")}
+              subtitle={t(
+                "If enabled, unenrolled personnel capture 5-sample Face ID on first shift",
+                "Kapag naka-on, mag-e-enroll ang bagong tauhan sa unang shift",
+              )}
               checked={orgForm.autoEnrollFirstClock}
               onChange={(v) => setOrgForm({ ...orgForm, autoEnrollFirstClock: v })}
             />
             <ToggleRow
-              title="Require physical camera hardware"
-              subtitle="Disable fallback when no camera is available"
+              title={t("Require physical camera hardware", "I-require ang totoong camera")}
+              subtitle={t(
+                "Disable fallback when no camera is available",
+                "I-off ang fallback kung walang camera ang device",
+              )}
               checked={orgForm.strictHardwareCamera}
               onChange={(v) => setOrgForm({ ...orgForm, strictHardwareCamera: v })}
             />
           </div>
 
-          {orgErr && <p className="rounded-2xl bg-clay/15 px-3.5 py-2.5 text-[12px] text-clay-ink">{orgErr}</p>}
+          {orgErr && <p className="rounded-xl border border-clay/35 bg-clay/15 px-3.5 py-2.5 text-[13px] text-clay-ink">{orgErr}</p>}
           {orgSaved && (
-            <p className="flex items-center gap-1.5 rounded-2xl bg-gold/20 px-3.5 py-2.5 text-[12px] font-semibold text-gold-ink">
-              <CheckCircle2 size={14} /> {orgSaved}
+            <p className="flex items-center gap-1.5 rounded-xl border border-gold/35 bg-gold/20 px-3.5 py-2.5 text-[13px] font-semibold text-gold-ink">
+              <CheckCircle2 size={15} /> {orgSaved}
             </p>
           )}
           <PrimaryButton tone="gold" disabled={savingOrg} onClick={handleSaveOrg}>
-            {savingOrg ? "Saving…" : "Save Organization Settings"}
+            {savingOrg ? t("Saving…", "Sine-save…") : t("Save Organization Settings", "I-save ang Mga Setting")}
           </PrimaryButton>
         </Card>
 
         <div className="space-y-5">
           {/* Executive Profile & Passcode */}
           <Card className="space-y-4 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[16px] font-semibold">Executive Profile &amp; Badge</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[17px] font-bold">{t("Executive Profile & Badge", "Profile at Badge ng CEO")}</h3>
               {ceo && (
-                <button type="button" onClick={onShowCeoBadge} className="flex items-center gap-1.5 rounded-full bg-fg/[0.06] px-3 py-1.5 text-[12px] font-semibold">
-                  <QrCode size={13} className="text-gold-ink" /> CEO QR Badge
+                <button
+                  type="button"
+                  onClick={onShowCeoBadge}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-fg/[0.06] px-3 text-[12.5px] font-semibold hover:bg-fg/12"
+                >
+                  <QrCode size={14} className="text-gold-ink" /> {t("CEO QR Badge", "QR Badge ng CEO")}
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Executive name">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label={t("Executive name", "Pangalan ng CEO")}>
                 <input value={ceoForm.name} onChange={(e) => setCeoForm({ ...ceoForm, name: e.target.value })} className={inputCls} />
               </Field>
-              <Field label="Employee ID">
+              <Field label={t("Employee ID", "Employee ID")}>
                 <input value={ceoForm.employeeNo} onChange={(e) => setCeoForm({ ...ceoForm, employeeNo: e.target.value.toUpperCase() })} className={cx(inputCls, "font-mono")} />
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Title">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label={t("Title", "Posisyon")}>
                 <input value={ceoForm.position} onChange={(e) => setCeoForm({ ...ceoForm, position: e.target.value })} className={inputCls} />
               </Field>
-              <Field label="Phone">
+              <Field label={t("Phone", "Telepono")}>
                 <input value={ceoForm.phone} onChange={(e) => setCeoForm({ ...ceoForm, phone: e.target.value })} className={inputCls} />
               </Field>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-fg/[0.04] p-3">
-              <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-fg/[0.04] p-3.5">
+              <div className="flex min-w-0 items-center gap-3">
                 {ceo?.avatarPhoto ? (
-                  <Avatar name={ceo.name} kind="ceo" size={38} photo={ceo.avatarPhoto} />
+                  <Avatar name={ceo.name} kind="ceo" size={40} photo={ceo.avatarPhoto} />
                 ) : (
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-surface ring-1 ring-line">
-                    <ScanFace size={16} />
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-surface">
+                    <ScanFace size={18} />
                   </span>
                 )}
-                <div>
-                  <p className="text-[13px] font-medium">
-                    {hasEnrolledBiometrics(ceo) ? "CEO 3D Face ID active" : "Enroll CEO 3D Face ID"}
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold">
+                    {hasEnrolledBiometrics(ceo)
+                      ? t("CEO 3D Face ID active", "Aktibo ang 3D Face ID ng CEO")
+                      : t("Enroll CEO 3D Face ID", "I-enroll ang 3D Face ID ng CEO")}
                   </p>
-                  <p className="text-[11px] text-muted">Shared for executive attendance</p>
+                  <p className="text-[12px] text-muted">{t("Shared for executive attendance", "Ginagamit para sa attendance ng CEO")}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setEnrollingCeoFace(true)} className="rounded-full bg-hero px-3 py-1.5 text-[12px] font-semibold text-on-hero">
-                {hasEnrolledBiometrics(ceo) ? "Re-enroll" : "Enroll"}
+              <button
+                type="button"
+                onClick={() => setEnrollingCeoFace(true)}
+                className="h-9 shrink-0 rounded-xl border border-line/50 bg-hero px-3.5 text-[12.5px] font-semibold text-on-hero hover:brightness-110"
+              >
+                {hasEnrolledBiometrics(ceo) ? t("Re-enroll", "I-enroll ulit") : t("Enroll", "I-enroll")}
               </button>
             </div>
 
             <form onSubmit={handleChangePin} className="space-y-3 border-t border-line pt-4">
-              <p className="flex items-center gap-1.5 text-[13px] font-semibold">
-                <KeyRound size={14} className="text-gold-ink" /> Change Administrator Passcode
+              <p className="flex items-center gap-1.5 text-[14px] font-semibold">
+                <KeyRound size={15} className="text-gold-ink" /> {t("Change Administrator Passcode", "Palitan ang Passcode ng Admin")}
               </p>
-              <div className="grid grid-cols-3 gap-2">
-                <input type="password" placeholder="Current" value={pinForm.currentPin} onChange={(e) => setPinForm({ ...pinForm, currentPin: e.target.value })} className={inputCls} />
-                <input type="password" placeholder="New (min 4)" value={pinForm.newPin} onChange={(e) => setPinForm({ ...pinForm, newPin: e.target.value })} className={inputCls} />
-                <input type="password" placeholder="Confirm" value={pinForm.confirmPin} onChange={(e) => setPinForm({ ...pinForm, confirmPin: e.target.value })} className={inputCls} />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <input
+                  type="password"
+                  placeholder={t("Current", "Kasalukuyan")}
+                  value={pinForm.currentPin}
+                  onChange={(e) => setPinForm({ ...pinForm, currentPin: e.target.value })}
+                  className={inputCls}
+                />
+                <input
+                  type="password"
+                  placeholder={t("New (min 4)", "Bago (min 4)")}
+                  value={pinForm.newPin}
+                  onChange={(e) => setPinForm({ ...pinForm, newPin: e.target.value })}
+                  className={inputCls}
+                />
+                <input
+                  type="password"
+                  placeholder={t("Confirm", "Kumpirmahin")}
+                  value={pinForm.confirmPin}
+                  onChange={(e) => setPinForm({ ...pinForm, confirmPin: e.target.value })}
+                  className={inputCls}
+                />
               </div>
-              {pinMsg && <p className={cx("text-[12px] font-medium", pinMsg.ok ? "text-gold-ink" : "text-clay-ink")}>{pinMsg.text}</p>}
-              <button type="submit" disabled={savingPin || !pinForm.currentPin || pinForm.newPin.length < 4} className="rounded-full bg-fg/[0.08] px-4 py-2 text-[12px] font-semibold hover:bg-fg/14 disabled:opacity-40">
-                {savingPin ? "Updating…" : "Update Passcode"}
+              {pinMsg && <p className={cx("text-[13px] font-medium", pinMsg.ok ? "text-gold-ink" : "text-clay-ink")}>{pinMsg.text}</p>}
+              <button
+                type="submit"
+                disabled={savingPin || !pinForm.currentPin || pinForm.newPin.length < 4}
+                className="h-10 rounded-xl border border-line bg-fg/[0.08] px-4 text-[13px] font-semibold hover:bg-fg/14 disabled:opacity-40"
+              >
+                {savingPin ? t("Updating…", "Pinapalitan…") : t("Update Passcode", "I-update ang Passcode")}
               </button>
             </form>
           </Card>
 
           {/* Database, Backup, Sample Data & Reset */}
           <Card className="space-y-4 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-[16px] font-semibold">
-                <Database size={16} className="text-gold-ink" /> Shared Vault &amp; Data
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-[17px] font-bold">
+                <Database size={18} className="text-gold-ink" /> {t("Shared Vault & Data", "Vault at Data")}
               </h3>
-              <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-gold-ink">
-                <ShieldCheck size={11} /> {engineLabel}
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-gold/30 bg-gold/15 px-3 py-1 font-mono text-[11px] font-semibold text-gold-ink">
+                <ShieldCheck size={13} /> {engineLabel}
               </span>
             </div>
-            <p className="text-[12px] text-muted">
-              CORE roster: <strong>{core.workers.length}</strong> · VISION sites: <strong>{visionSupervisors.length}</strong> · VISION crew:{" "}
-              <strong>{visionWorkers.length}</strong>. Import supports ARC-TRACK, ARC-CORE &amp; ARC-VISION backups.
+            <p className="text-[13.5px] leading-relaxed text-muted">
+              {t("CORE roster:", "Tauhan sa CORE:")} <strong className="text-fg">{core.workers.length}</strong> ·{" "}
+              {t("VISION sites:", "Mga site sa VISION:")} <strong className="text-fg">{visionSupervisors.length}</strong> ·{" "}
+              {t("VISION crew:", "Crew sa VISION:")} <strong className="text-fg">{visionWorkers.length}</strong>.{" "}
+              {t(
+                "Import supports ARC-TRACK, ARC-CORE & ARC-VISION backups.",
+                "Tumatanggap ito ng backup mula sa ARC-TRACK, ARC-CORE at ARC-VISION.",
+              )}
             </p>
 
-            <div className="flex flex-wrap gap-2">
-              <PrimaryButton tone="hero" className="flex-1 py-2.5 text-[12px]" disabled={dataBusy} onClick={handleExport}>
-                <Download size={14} /> Export Unified JSON
-              </PrimaryButton>
+            {/* Fixed uniform row: Export, Import, and Merge/Replace dropdown */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
+              <button
+                type="button"
+                disabled={dataBusy}
+                onClick={handleExport}
+                className="flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line/60 bg-hero px-4 text-[13.5px] font-semibold text-on-hero transition hover:brightness-110 disabled:opacity-40"
+              >
+                <Download size={15} /> {t("Export JSON", "I-export (JSON)")}
+              </button>
               <button
                 type="button"
                 disabled={dataBusy}
                 onClick={() => fileRef.current?.click()}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-fg/[0.08] px-4 py-2.5 text-[12px] font-semibold hover:bg-fg/14"
+                className="flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line bg-fg/[0.08] px-4 text-[13.5px] font-semibold text-fg transition hover:bg-fg/14 disabled:opacity-40"
               >
-                <Upload size={14} /> Import ({importMode})
+                <Upload size={15} /> {t("Import", "I-import")} ({importMode === "merge" ? t("Merge", "Pagsamahin") : t("Replace", "Palitan")})
               </button>
-              <select value={importMode} onChange={(e) => setImportMode(e.target.value as "replace" | "merge")} className="rounded-full border border-line bg-surface px-3 py-2 text-[12px]">
-                <option value="merge">Merge</option>
-                <option value="replace">Replace</option>
+              <select
+                value={importMode}
+                onChange={(e) => setImportMode(e.target.value as "replace" | "merge")}
+                aria-label={t("Import mode", "Paraan ng pag-import")}
+                className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-fg focus:border-gold"
+              >
+                <option value="merge">{t("Merge", "Pagsamahin")}</option>
+                <option value="replace">{t("Replace", "Palitan")}</option>
               </select>
               <input
                 ref={fileRef}
@@ -811,9 +918,14 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
                   setBackupMsg("");
                   try {
                     await importBackupJson(await file.text(), importMode);
-                    setBackupMsg(`Backup imported (${importMode}) successfully.`);
+                    setBackupMsg(
+                      t(
+                        `Backup imported (${importMode}) successfully.`,
+                        `Matagumpay na na-import ang backup (${importMode === "merge" ? "pinagsama" : "pinalitan"}).`,
+                      ),
+                    );
                   } catch (err) {
-                    setBackupMsg(err instanceof Error ? err.message : "Could not import backup");
+                    setBackupMsg(err instanceof Error ? err.message : t("Could not import backup", "Hindi ma-import ang backup"));
                   } finally {
                     setDataBusy(false);
                   }
@@ -821,13 +933,16 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
               />
             </div>
 
-            {backupMsg && <p className="rounded-2xl bg-gold/15 px-3.5 py-2 text-[12px] font-medium text-gold-ink">{backupMsg}</p>}
+            {backupMsg && <p className="rounded-xl border border-gold/30 bg-gold/15 px-3.5 py-2.5 text-[13px] font-medium text-gold-ink">{backupMsg}</p>}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-fg/[0.04] px-3.5 py-2.5 text-[12px]">
+            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-fg/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">Clock-In/Out Face Token Retention</p>
-                <p className="text-[11px] text-muted">
-                  Attendance face photos expire at the end of each month and are auto-purged by background jobs (enrolled 3D Face IDs stay active).
+                <p className="text-[14px] font-semibold">{t("Clock-In/Out Face Token Retention", "Tagal ng Larawan ng Face Token")}</p>
+                <p className="mt-0.5 text-[12.5px] leading-snug text-muted">
+                  {t(
+                    "Attendance face photos expire at the end of each month and are auto-purged by background jobs (enrolled 3D Face IDs stay active).",
+                    "Ang mga larawan ng attendance ay nag-e-expire sa katapusan ng buwan at awtomatikong binubura (mananatiling aktibo ang naka-enroll na Face ID).",
+                  )}
                 </p>
               </div>
               <button
@@ -844,24 +959,29 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
                     const m = res?.maintenance;
                     setBackupMsg(
                       m
-                        ? `Cleanup complete: purged ${m.purgedFaceTokens} expired face token(s) and ${m.prunedSessions} expired session(s).`
-                        : "Cleanup completed.",
+                        ? t(
+                            `Cleanup complete: purged ${m.purgedFaceTokens} expired face token(s) and ${m.prunedSessions} expired session(s).`,
+                            `Tapos na ang paglilinis: nabura ang ${m.purgedFaceTokens} expired na token at ${m.prunedSessions} lumang session.`,
+                          )
+                        : t("Cleanup completed.", "Tapos na ang paglilinis."),
                     );
                   } catch (err) {
-                    setBackupMsg(err instanceof Error ? err.message : "Could not run maintenance sweep");
+                    setBackupMsg(err instanceof Error ? err.message : t("Could not run maintenance sweep", "Hindi patakbuhin ang paglilinis"));
                   } finally {
                     setDataBusy(false);
                   }
                 }}
-                className="shrink-0 rounded-full bg-hero px-3 py-1.5 text-[11px] font-semibold text-on-hero hover:brightness-110"
+                className="h-10 shrink-0 whitespace-nowrap rounded-xl border border-line/50 bg-hero px-4 text-[13px] font-semibold text-on-hero hover:brightness-110 disabled:opacity-40"
               >
-                Run Cleanup Now
+                {t("Run Cleanup Now", "Maglinis Ngayon")}
               </button>
             </div>
 
-            <div className="border-t border-line pt-3">
-              <SectionTitle>Starter &amp; Division Cleanup</SectionTitle>
-              <div className="flex flex-wrap gap-2">
+            <div className="border-t border-line pt-4">
+              <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.08em] text-fg/70">
+                {t("Starter & Division Cleanup", "Sample Data at Paglilinis")}
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {(["core", "vision", "both"] as const).map((sc) => (
                   <button
                     key={sc}
@@ -872,28 +992,34 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
                       setBackupMsg("");
                       try {
                         await call("/api/admin/seed", "POST", { scope: sc });
-                        setBackupMsg(`Loaded sample ${sc.toUpperCase()} workforce.`);
+                        setBackupMsg(
+                          t(`Loaded sample ${sc.toUpperCase()} workforce.`, `Na-load ang sample data ng ${sc.toUpperCase()}.`),
+                        );
                       } finally {
                         setDataBusy(false);
                       }
                     }}
-                    className="flex items-center gap-1 rounded-full bg-fg/[0.06] px-3 py-1.5 text-[11px] font-semibold hover:bg-fg/12"
+                    className="flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-fg/[0.06] px-3 text-[13px] font-semibold hover:bg-fg/12 disabled:opacity-40"
                   >
-                    <Sparkles size={12} className="text-gold-ink" /> Load {sc === "both" ? "Both Samples" : sc.toUpperCase()}
+                    <Sparkles size={14} className="shrink-0 text-gold-ink" />
+                    {sc === "both" ? t("Load Both", "I-load Lahat") : `${t("Load", "I-load")} ${sc.toUpperCase()}`}
                   </button>
                 ))}
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {(["core", "vision", "both"] as const).map((sc) => (
                   <button
                     key={sc}
                     type="button"
                     onClick={() => setConfirmClearScope(sc)}
-                    className="flex items-center gap-1 rounded-full bg-absent/12 px-3 py-1.5 text-[11px] font-semibold text-absent-ink hover:bg-absent/20"
+                    className="flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-absent/30 bg-absent/12 px-3 text-[13px] font-semibold text-absent-ink hover:bg-absent/20"
                   >
-                    <Trash2 size={12} /> Clear {sc === "both" ? "All Workforce" : sc.toUpperCase()}
+                    <Trash2 size={14} className="shrink-0" />
+                    {sc === "both" ? t("Clear All", "Burahin Lahat") : `${t("Clear", "Burahin")} ${sc.toUpperCase()}`}
                   </button>
                 ))}
+              </div>
+              <div className="mt-2.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -901,20 +1027,31 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
                     setResetError("");
                     setResetModal(true);
                   }}
-                  className="ml-auto flex items-center gap-1 rounded-full bg-clay/15 px-3 py-1.5 text-[11px] font-semibold text-clay-ink hover:bg-clay/25"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-clay/35 bg-clay/15 px-4 text-[13px] font-semibold text-clay-ink hover:bg-clay/25"
                 >
-                  <RotateCcw size={12} /> Factory Reset
+                  <RotateCcw size={14} /> {t("Factory Reset Workspace", "Factory Reset ng Workspace")}
                 </button>
               </div>
             </div>
 
             {confirmClearScope && (
-              <div className="rounded-2xl bg-clay/12 p-3.5 text-[12px]">
-                <p className="font-semibold text-clay-ink">Clear {confirmClearScope.toUpperCase()} roster &amp; logs?</p>
-                <p className="mt-0.5 text-muted">Organization settings &amp; CEO sign-on stay intact.</p>
-                <div className="mt-2.5 flex gap-2">
-                  <button type="button" onClick={() => setConfirmClearScope(null)} className="flex-1 rounded-full bg-surface py-1.5 font-medium ring-1 ring-line">
-                    Cancel
+              <div className="rounded-2xl border border-clay/35 bg-clay/12 p-4 text-[13px]">
+                <p className="font-bold text-clay-ink">
+                  {t(
+                    `Clear ${confirmClearScope.toUpperCase()} roster & logs?`,
+                    `Burahin ang talaan ng ${confirmClearScope.toUpperCase()}?`,
+                  )}
+                </p>
+                <p className="mt-0.5 text-muted">
+                  {t("Organization settings & CEO sign-on stay intact.", "Hindi mabubura ang mga setting at account ng CEO.")}
+                </p>
+                <div className="mt-3 flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearScope(null)}
+                    className="h-10 flex-1 rounded-xl border border-line bg-surface font-semibold"
+                  >
+                    {t("Cancel", "Kanselahin")}
                   </button>
                   <button
                     type="button"
@@ -924,14 +1061,14 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
                       try {
                         await call("/api/admin/clear", "POST", { scope: confirmClearScope });
                         setConfirmClearScope(null);
-                        setBackupMsg(`Cleared ${confirmClearScope.toUpperCase()} data.`);
+                        setBackupMsg(t(`Cleared ${confirmClearScope.toUpperCase()} data.`, `Nabura na ang data ng ${confirmClearScope.toUpperCase()}.`));
                       } finally {
                         setDataBusy(false);
                       }
                     }}
-                    className="flex-1 rounded-full bg-clay py-1.5 font-semibold text-on-hero"
+                    className="h-10 flex-1 rounded-xl bg-clay font-semibold text-on-hero"
                   >
-                    Confirm Clear
+                    {t("Confirm Clear", "Kumpirmahin")}
                   </button>
                 </div>
               </div>
@@ -959,12 +1096,15 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
       )}
 
       {resetModal && (
-        <Sheet title="Factory Reset Workspace" onClose={() => setResetModal(false)} maxWidth="sm:max-w-md">
-          <p className="text-[13px] text-fg/75">
-            This permanently erases all CORE &amp; VISION records and returns {settings.appName} to first-run setup. Enter your administrator passcode to confirm.
+        <Sheet title={t("Factory Reset Workspace", "Factory Reset ng Workspace")} onClose={() => setResetModal(false)} maxWidth="sm:max-w-md">
+          <p className="text-[14px] text-fg/80">
+            {t(
+              `This permanently erases all CORE & VISION records and returns ${settings.appName} to first-run setup. Enter your administrator passcode to confirm.`,
+              `Permanenteng buburahin nito ang lahat ng record ng CORE at VISION at ibabalik ang ${settings.appName} sa simula. Ilagay ang passcode ng admin para kumpirmahin.`,
+            )}
           </p>
           <div className="mt-4">
-            <Field label="Administrator Passcode">
+            <Field label={t("Administrator Passcode", "Passcode ng Administrator")}>
               <input
                 type="password"
                 value={resetPin}
@@ -972,19 +1112,23 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
                   setResetPin(e.target.value);
                   setResetError("");
                 }}
-                placeholder="Enter passcode"
+                placeholder={t("Enter passcode", "Ilagay ang passcode")}
                 className={inputCls}
               />
             </Field>
             {resetError && (
-              <p className="mt-2 flex items-center gap-1.5 text-[12px] text-clay-ink">
-                <ShieldAlert size={14} /> {resetError}
+              <p className="mt-2 flex items-center gap-1.5 text-[13px] text-clay-ink">
+                <ShieldAlert size={15} /> {resetError}
               </p>
             )}
           </div>
-          <div className="mt-5 flex gap-2">
-            <button type="button" onClick={() => setResetModal(false)} className="flex-1 rounded-full bg-fg/[0.07] py-3 text-[14px] font-medium">
-              Cancel
+          <div className="mt-5 flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setResetModal(false)}
+              className="h-11 flex-1 rounded-xl border border-line bg-fg/[0.07] text-[14px] font-semibold"
+            >
+              {t("Cancel", "Kanselahin")}
             </button>
             <button
               type="button"
@@ -995,14 +1139,14 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
                   await factoryReset(resetPin);
                   setResetModal(false);
                 } catch (err) {
-                  setResetError(err instanceof Error ? err.message : "Reset failed");
+                  setResetError(err instanceof Error ? err.message : t("Reset failed", "Nabigo ang reset"));
                 } finally {
                   setDataBusy(false);
                 }
               }}
-              className="flex-1 rounded-full bg-clay py-3 text-[14px] font-semibold text-on-hero disabled:opacity-40"
+              className="h-11 flex-1 rounded-xl bg-clay text-[14px] font-semibold text-on-hero disabled:opacity-40"
             >
-              Erase &amp; Reset
+              {t("Erase & Reset", "Burahin at I-reset")}
             </button>
           </div>
         </Sheet>

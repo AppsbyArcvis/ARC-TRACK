@@ -60,6 +60,7 @@ export function VisionOverview({
   onNavigate: (tab: "tracker" | "requests" | "payroll" | "sites" | "budget") => void;
 }) {
   const { vision, visionWorkers, visionSupervisors, visionPeopleById, settings } = useStore();
+  const { t } = useLang();
   const today = todayKey();
   const weekEnd = weekEndFor(today);
   const cur = settings.currency;
@@ -120,30 +121,30 @@ export function VisionOverview({
         </Card>
 
         <div className="grid grid-cols-2 gap-3">
-          <Stat label="Saturday Payroll" value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} tone="gold" />
+          <Stat label={t("Saturday Payroll", "Sabado Payroll")} value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} tone="gold" />
           <Stat
-            label="Pending Approvals"
+            label={t("Pending Approvals", "Nakabinbin")}
             value={totalPending}
-            sub={`${pendingOt} OT · ${pendingCa + pendingLoan} Finance`}
+            sub={`${pendingOt} OT · ${pendingCa + pendingLoan} ${t("Finance", "Bale/Loan")}`}
             tone={totalPending > 0 ? "clay" : "gold"}
           />
           <button
             type="button"
             onClick={() => onNavigate("payroll")}
-            className="flex items-center justify-between rounded-[22px] bg-surface px-4 py-3 text-left ring-1 ring-line transition hover:bg-fg/[0.03]"
+            className="flex items-center justify-between rounded-[20px] border border-line bg-surface px-4 py-3 text-left transition hover:bg-fg/[0.04]"
           >
-            <span className="flex items-center gap-2 text-[13px] font-semibold">
-              <Wallet size={15} className="text-gold-ink" /> Payroll
+            <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <Wallet size={16} className="text-gold-ink" /> Payroll
             </span>
             <ChevronRight size={16} className="text-fg/40" />
           </button>
           <button
             type="button"
             onClick={() => onNavigate("sites")}
-            className="flex items-center justify-between rounded-[22px] bg-surface px-4 py-3 text-left ring-1 ring-line transition hover:bg-fg/[0.03]"
+            className="flex items-center justify-between rounded-[20px] border border-line bg-surface px-4 py-3 text-left transition hover:bg-fg/[0.04]"
           >
-            <span className="flex items-center gap-2 text-[13px] font-semibold">
-              <HardHat size={15} className="text-gold-ink" /> {visionSupervisors.length} Sites
+            <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <HardHat size={16} className="text-gold-ink" /> {visionSupervisors.length} {t("Sites", "Mga Site")}
             </span>
             <ChevronRight size={16} className="text-fg/40" />
           </button>
@@ -152,15 +153,15 @@ export function VisionOverview({
 
       <SectionTitle
         action={
-          <button type="button" onClick={() => onNavigate("sites")} className="text-[12px] font-semibold text-gold-ink">
-            All sites ›
+          <button type="button" onClick={() => onNavigate("sites")} className="text-[12.5px] font-semibold text-gold-ink">
+            {t("All sites", "Lahat ng site")} ›
           </button>
         }
       >
-        Active Project Sites
+        {t("Active Project Sites", "Mga Aktibong Site")}
       </SectionTitle>
       {visionSupervisors.length === 0 ? (
-        <Empty icon={HardHat}>No project sites created yet.</Empty>
+        <Empty icon={HardHat}>{t("No project sites created yet.", "Wala pang nagagawang site.")}</Empty>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {visionSupervisors.map((sup) => {
@@ -174,15 +175,15 @@ export function VisionOverview({
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-semibold">{sup.siteName}</p>
-                    <p className="text-[12px] text-muted">
-                      Mgr: {sup.name} · {active}/{crew.length} crew today
+                    <p className="text-[12.5px] text-muted">
+                      Mgr: {sup.name} · {active}/{crew.length} {t("crew today", "tauhan ngayon")}
                     </p>
                   </div>
                   <KindTag kind="supervisor" label={sup.employeeNo} />
                 </div>
                 {latest && (
-                  <p className="mt-2 flex items-center gap-1.5 text-[11px] text-gold-ink">
-                    <Camera size={12} /> Checked in {fmtDate(latest.date)} at {fmtTime(latest.time)}
+                  <p className="mt-2 flex items-center gap-1.5 text-[12px] text-gold-ink">
+                    <Camera size={13} /> {fmtDate(latest.date)} · {fmtTime(latest.time)}
                   </p>
                 )}
               </Card>
@@ -193,12 +194,12 @@ export function VisionOverview({
 
       <SectionTitle
         action={
-          <button type="button" onClick={() => onNavigate("tracker")} className="text-[12px] font-semibold text-gold-ink">
-            Full tracker ›
+          <button type="button" onClick={() => onNavigate("tracker")} className="text-[12.5px] font-semibold text-gold-ink">
+            {t("Full tracker", "Buong tracker")} ›
           </button>
         }
       >
-        Recent Site Verification Proof
+        {t("Recent Site Verification Proof", "Kamakailang Patunay sa Site")}
       </SectionTitle>
       <div className="grid gap-2.5 sm:grid-cols-2">
         {vision.attendance
@@ -213,13 +214,13 @@ export function VisionOverview({
                 key={a.id}
                 type="button"
                 onClick={() => setProof({ worker: w, day: a.date, supName: sup?.name })}
-                className="flex items-center gap-3 rounded-[22px] bg-surface p-3.5 text-left ring-1 ring-line transition hover:bg-fg/[0.03]"
+                className="flex items-center gap-3 rounded-[20px] border border-line bg-surface p-3.5 text-left transition hover:bg-fg/[0.04]"
               >
                 <Avatar name={w.name} kind={w.kind} size={40} photo={w.avatarPhoto} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-semibold">{w.name}</p>
-                  <p className="text-[12px] text-muted">
-                    {fmtTime(a.timeIn)} – {fmtTime(a.timeOut)} · {a.inScore != null ? `${a.inScore.toFixed(0)}% Face ID` : "Recorded"}
+                  <p className="truncate text-[14.5px] font-semibold">{w.name}</p>
+                  <p className="text-[12.5px] text-muted">
+                    {fmtTime(a.timeIn)} – {fmtTime(a.timeOut)} · {a.inScore != null ? `${a.inScore.toFixed(0)}% Face ID` : a.captureMode === "manual-override" ? "Manual Override" : t("Recorded", "Naitala")}
                   </p>
                 </div>
                 <StatusChip status={a.status} />
@@ -235,6 +236,7 @@ export function VisionOverview({
 
 export function VisionTracker() {
   const { vision, visionPeopleById, visionSupervisors } = useStore();
+  const { t } = useLang();
   const [date, setDate] = useState(todayKey());
   const [site, setSite] = useState("all");
   const [q, setQ] = useState("");
@@ -259,11 +261,17 @@ export function VisionTracker() {
 
   return (
     <>
-      <PageTitle kicker="ARC-VISION · Biometric Field Audit" title="Site Attendance Tracker" showMobileLogo />
+      <PageTitle
+        kicker={t("ARC-VISION · Biometric Field Audit", "ARC-VISION · Audit ng Attendance sa Site")}
+        title={t("Site Attendance Tracker", "Tracker ng Attendance sa Site")}
+        showMobileLogo
+      />
 
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="p-4">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">7-Day Site Turnout</p>
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
+            {t("7-Day Site Turnout", "7-Araw na Pagpasok sa Site")}
+          </p>
           <div className="mt-3 flex h-24 items-end gap-2">
             {weekDays.map((d) => {
               const recs = vision.attendance.filter((a) => a.date === d);
@@ -283,7 +291,7 @@ export function VisionTracker() {
                     <div className="w-full bg-clay" style={{ height: `${hLate}%` }} />
                     <div className="w-full bg-gold" style={{ height: `${hOn}%` }} />
                   </div>
-                  <span className="font-mono text-[9px] text-muted">{fmtDate(d, { weekday: "narrow" })}</span>
+                  <span className="font-mono text-[10.5px] text-muted">{fmtDate(d, { weekday: "narrow" })}</span>
                 </button>
               );
             })}
@@ -291,33 +299,47 @@ export function VisionTracker() {
         </Card>
 
         <Card className="flex items-center gap-5 p-4">
-          <Ring value={pct} size={88} stroke={8} label="turnout" />
-          <div className="space-y-1.5 text-[12px]">
-            <p className="font-mono text-[11px] font-semibold text-muted">{fmtDate(date, { weekday: "short", month: "short", day: "numeric" })}</p>
-            <p className="font-medium text-gold-ink">{onTimeCount} on time</p>
-            <p className="font-medium text-clay-ink">{lateCount} late</p>
-            <p className="text-muted">{absentCount} absent / not clocked</p>
+          <Ring value={pct} size={90} stroke={8} label={t("turnout", "pumasok")} />
+          <div className="space-y-1.5 text-[13px]">
+            <p className="font-mono text-[11.5px] font-semibold text-muted">{fmtDate(date, { weekday: "short", month: "short", day: "numeric" })}</p>
+            <p className="font-semibold text-gold-ink">{onTimeCount} {t("on time", "nasa oras")}</p>
+            <p className="font-semibold text-clay-ink">{lateCount} {t("late", "late")}</p>
+            <p className="text-muted">{absentCount} {t("absent / not clocked", "liban / hindi pa pumasok")}</p>
           </div>
         </Card>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2.5">
-        <div className="relative flex min-w-[180px] flex-1 items-center rounded-2xl bg-surface px-3.5 ring-1 ring-line">
-          <Search size={16} className="shrink-0 text-fg/40" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search personnel…" className="w-full bg-transparent px-3 py-2.5 text-[14px] text-fg focus:outline-none" />
+        <div className="relative flex h-11 min-w-[180px] flex-1 items-center rounded-xl border border-line bg-surface px-3.5 focus-within:border-gold">
+          <Search size={16} className="shrink-0 text-fg/45" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("Search personnel…", "Maghanap ng tauhan…")}
+            className="w-full bg-transparent px-3 text-[14px] text-fg focus:outline-none"
+          />
         </div>
-        <select value={site} onChange={(e) => setSite(e.target.value)} className="rounded-2xl border border-line bg-surface px-3 py-2.5 text-[12px] font-medium">
-          <option value="all">All sites</option>
+        <select
+          value={site}
+          onChange={(e) => setSite(e.target.value)}
+          className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-fg focus:border-gold"
+        >
+          <option value="all">{t("All sites", "Lahat ng site")}</option>
           {visionSupervisors.map((s) => (
             <option key={s.id} value={s.id}>
               {s.siteName}
             </option>
           ))}
         </select>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-2xl border border-line bg-surface px-3 py-2.5 font-mono text-[12px]" />
+        <input
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          className="h-11 rounded-xl border border-line bg-surface px-3.5 font-mono text-[13px] text-fg focus:border-gold"
+        />
       </div>
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 space-y-2.5">
         {scopedPeople.map((p) => {
           const rec = recMap.get(p.id);
           const sup = p.supervisorId ? visionPeopleById.get(p.supervisorId) : p.kind === "supervisor" ? p : undefined;
@@ -334,25 +356,25 @@ export function VisionTracker() {
               type="button"
               disabled={!rec}
               onClick={() => rec && setProof({ worker: p, day: date, supName: sup?.name })}
-              className="flex w-full items-center gap-3 rounded-[22px] bg-surface p-3.5 text-left ring-1 ring-line transition hover:bg-fg/[0.03] disabled:opacity-70"
+              className="flex w-full items-center gap-3 rounded-[20px] border border-line bg-surface p-3.5 text-left transition hover:bg-fg/[0.04] disabled:opacity-70"
             >
               <Avatar name={p.name} kind={p.kind} size={42} photo={p.avatarPhoto} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="truncate text-[14px] font-semibold">{p.name}</p>
+                  <p className="truncate text-[14.5px] font-semibold">{p.name}</p>
                   {p.kind === "supervisor" && <KindTag kind="supervisor" />}
                   {hasOverride && (
-                    <span className="rounded-full bg-clay/20 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-clay-ink">
+                    <span className="rounded-lg bg-clay/20 px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wide text-clay-ink">
                       Manual Override
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
+                <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
                   <span className={cx("h-2 w-2 rounded-full", LIVE_DOT[st.tone])} />
-                  {rec ? `${fmtTime(rec.timeIn)} – ${fmtTime(rec.timeOut)}` : "Not in yet"} · {sup?.siteName || "Unassigned"}
+                  {rec ? `${fmtTime(rec.timeIn)} – ${fmtTime(rec.timeOut)}` : t("Not in yet", "Hindi pa pumasok")} · {sup?.siteName || t("Unassigned", "Walang site")}
                 </p>
               </div>
-              {rec ? <StatusChip status={rec.status} /> : <span className="text-[11px] text-muted">—</span>}
+              {rec ? <StatusChip status={rec.status} /> : <span className="text-[12px] text-muted">—</span>}
             </button>
           );
         })}
@@ -440,6 +462,7 @@ export function VisionProofSheet({ worker, day, supName, onClose }: { worker: Vi
 
 export function VisionRequests() {
   const { vision } = useStore();
+  const { t } = useLang();
   const [seg, setSeg] = useState<"overtime" | "cash-advance" | "loan">("overtime");
   const [onlyPending, setOnlyPending] = useState(true);
   const count = (k: typeof seg) =>
@@ -450,13 +473,13 @@ export function VisionRequests() {
   return (
     <>
       <PageTitle
-        kicker="ARC-VISION · Field Approvals"
-        title="Overtime, Advances & Loans"
+        kicker={t("ARC-VISION · Field Approvals", "ARC-VISION · Mga Aprobasyon sa Site")}
+        title={t("Overtime, Advances & Loans", "Overtime, Bale at Pautang")}
         showMobileLogo
         action={
-          <label className="flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-[12px] font-medium text-fg/75 ring-1 ring-line">
+          <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[13px] font-medium text-fg/80">
             <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="h-4 w-4 accent-[var(--gold)]" />
-            Pending only
+            {t("Pending only", "Nakabinbin lang")}
           </label>
         }
       />
@@ -465,8 +488,8 @@ export function VisionRequests() {
         onChange={setSeg}
         options={[
           { value: "overtime", label: "Overtime", badge: count("overtime") || undefined },
-          { value: "cash-advance", label: "Cash advance", badge: count("cash-advance") || undefined },
-          { value: "loan", label: "Loans", badge: count("loan") || undefined },
+          { value: "cash-advance", label: t("Cash advance", "Bale"), badge: count("cash-advance") || undefined },
+          { value: "loan", label: t("Loans", "Pautang"), badge: count("loan") || undefined },
         ]}
       />
       <div className="mt-4">
@@ -478,6 +501,7 @@ export function VisionRequests() {
 
 function Decide({ path }: { path: string }) {
   const { call } = useStore();
+  const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const act = async (status: "approved" | "declined") => {
@@ -486,7 +510,7 @@ function Decide({ path }: { path: string }) {
     try {
       await call(path, "PATCH", { status });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update");
+      setError(err instanceof Error ? err.message : t("Could not update", "Hindi ma-update"));
     } finally {
       setBusy(false);
     }
@@ -495,11 +519,11 @@ function Decide({ path }: { path: string }) {
     <div className="w-full space-y-2">
       <ErrorNote>{error}</ErrorNote>
       <div className="flex gap-2">
-        <PrimaryButton tone="absent" className="py-2.5 text-[13px]" disabled={busy} onClick={() => act("declined")}>
-          <X size={15} /> Decline
+        <PrimaryButton tone="absent" className="min-h-[42px] py-2 text-[13.5px]" disabled={busy} onClick={() => act("declined")}>
+          <X size={15} /> {t("Decline", "Tanggihan")}
         </PrimaryButton>
-        <PrimaryButton tone="gold" className="py-2.5 text-[13px]" disabled={busy} onClick={() => act("approved")}>
-          <Check size={15} /> Approve
+        <PrimaryButton tone="gold" className="min-h-[42px] py-2 text-[13.5px]" disabled={busy} onClick={() => act("approved")}>
+          <Check size={15} /> {t("Approve", "Aprubahan")}
         </PrimaryButton>
       </div>
     </div>
@@ -508,6 +532,7 @@ function Decide({ path }: { path: string }) {
 
 export function VisionOvertimeRequests({ onlyPending }: { onlyPending: boolean }) {
   const { vision, visionPeopleById, settings } = useStore();
+  const { t } = useLang();
   const list = useMemo(
     () =>
       [...vision.overtime]
@@ -515,7 +540,13 @@ export function VisionOvertimeRequests({ onlyPending }: { onlyPending: boolean }
         .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.date.localeCompare(a.date)),
     [vision.overtime, onlyPending],
   );
-  if (!list.length) return <Empty icon={Timer}>{onlyPending ? "No overtime waiting for approval." : "No overtime filed yet."}</Empty>;
+  if (!list.length) {
+    return (
+      <Empty icon={Timer}>
+        {onlyPending ? t("No overtime waiting for approval.", "Walang overtime na naghihintay ng aprobasyon.") : t("No overtime filed yet.", "Wala pang naisumiteng overtime.")}
+      </Empty>
+    );
+  }
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       {list.map((o: VisionOvertime) => {
@@ -531,9 +562,9 @@ export function VisionOvertimeRequests({ onlyPending }: { onlyPending: boolean }
               worker={w}
               actions={
                 <div className="w-full space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
                     <span className="text-muted">
-                      Filed {fmtDate(o.filedAt)} by {sup?.name ?? "—"}
+                      {t("Filed", "Isinumite")} {fmtDate(o.filedAt)} {t("by", "ni")} {sup?.name ?? "—"}
                       {sup?.siteName ? ` · ${sup.siteName}` : ""}
                     </span>
                     <span className="font-mono font-semibold text-gold-ink">
@@ -553,11 +584,18 @@ export function VisionOvertimeRequests({ onlyPending }: { onlyPending: boolean }
 
 export function VisionFinanceRequests({ kind, onlyPending }: { kind: "cash-advance" | "loan"; onlyPending: boolean }) {
   const { vision, visionPeopleById, settings } = useStore();
+  const { t } = useLang();
   const today = todayKey();
   const list = vision.finance
     .filter((f) => f.kind === kind && (!onlyPending || f.status === "pending"))
     .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.filedAt.localeCompare(a.filedAt));
-  if (!list.length) return <Empty icon={kind === "loan" ? HandCoins : Banknote}>{onlyPending ? "Nothing waiting for approval." : "No requests yet."}</Empty>;
+  if (!list.length) {
+    return (
+      <Empty icon={kind === "loan" ? HandCoins : Banknote}>
+        {onlyPending ? t("Nothing waiting for approval.", "Walang naghihintay ng aprobasyon.") : t("No requests yet.", "Wala pang request.")}
+      </Empty>
+    );
+  }
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       {list.map((f: VisionFinanceRequest) => {
@@ -570,30 +608,32 @@ export function VisionFinanceRequests({ kind, onlyPending }: { kind: "cash-advan
               <Avatar name={w?.name ?? "?"} kind={w?.kind} size={42} photo={w?.avatarPhoto} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate text-[14px] font-semibold">{w?.name ?? "Unknown"}</p>
+                  <p className="truncate text-[14.5px] font-semibold">{w?.name ?? t("Unknown", "Hindi kilala")}</p>
                   <ApprovalChip status={f.status} />
                 </div>
-                <p className="text-[12px] text-muted">
-                  {w?.role} · filed {fmtDate(f.filedAt, { weekday: "short", month: "short", day: "numeric" })} by {sup?.name ?? "—"}
+                <p className="text-[12.5px] text-muted">
+                  {w?.role} · {t("filed", "isinumite")} {fmtDate(f.filedAt, { weekday: "short", month: "short", day: "numeric" })} {t("by", "ni")} {sup?.name ?? "—"}
                 </p>
-                {f.note && <p className="mt-1 text-[13px]">“{f.note}”</p>}
+                {f.note && <p className="mt-1 text-[13.5px]">“{f.note}”</p>}
               </div>
               <p className="font-mono text-[22px] font-semibold leading-none">{fmtMoney(f.amount, settings.currency, 0)}</p>
             </div>
             {sched.length > 0 && (
-              <div className="mt-3 rounded-2xl bg-fg/[0.04] p-3">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg/55">
-                  {f.status === "pending" ? "Payroll deduction if approved today" : "Payroll deduction"}
+              <div className="mt-3 rounded-2xl border border-line bg-fg/[0.04] p-3">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-fg/65">
+                  {f.status === "pending" ? t("Payroll deduction if approved today", "Kaltas sa sahod kung aprubahan ngayon") : t("Payroll deduction", "Kaltas sa sahod")}
                 </p>
                 <div className={cx("mt-2 grid gap-1.5", sched.length > 1 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1")}>
                   {sched.map((d) => (
-                    <div key={d.installment} className={cx("rounded-xl p-2 text-center", d.due <= today && f.status === "approved" ? "bg-gold/20" : "bg-surface ring-1 ring-line")}>
+                    <div key={d.installment} className={cx("rounded-xl border p-2 text-center", d.due <= today && f.status === "approved" ? "border-gold/40 bg-gold/20" : "border-line bg-surface")}>
                       <p className="font-mono text-[13px] font-semibold">{fmtMoney(d.amount, settings.currency, 0)}</p>
-                      <p className="text-[10px] text-muted">Sat {fmtDate(d.due)}</p>
+                      <p className="text-[11px] text-muted">{t("Sat", "Sab")} {fmtDate(d.due)}</p>
                     </div>
                   ))}
                 </div>
-                {kind === "loan" && f.status === "approved" && <p className="mt-2 text-[11px] text-muted">Balance {fmtMoney(loanBalance(f, today), settings.currency, 0)}</p>}
+                {kind === "loan" && f.status === "approved" && (
+                  <p className="mt-2 text-[12px] text-muted">{t("Balance", "Balanse")} {fmtMoney(loanBalance(f, today), settings.currency, 0)}</p>
+                )}
               </div>
             )}
             {f.status === "pending" && (

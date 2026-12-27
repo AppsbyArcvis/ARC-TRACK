@@ -4,7 +4,7 @@ import { CeoShell } from "./CeoShell";
 import { CoreClockFlow } from "./core/CoreClockFlow";
 import { WorkerApp } from "./core/WorkerApp";
 import { InstallAppButton } from "./InstallPrompt";
-import { LanguageProvider, LanguageToggle, useLang } from "./i18n";
+import { LanguageProvider, LanguageSelect, useLang } from "./i18n";
 import { Logo } from "./Logo";
 import { Onboarding } from "./Onboarding";
 import { StoreProvider, useStore } from "./store";
@@ -103,7 +103,7 @@ function Welcome() {
         </div>
         <div className="flex items-center gap-2">
           <InstallAppButton compact />
-          <LanguageToggle />
+          <LanguageSelect />
           <ThemeToggle />
           <button
             type="button"
@@ -112,9 +112,9 @@ function Welcome() {
               setPinErr("");
               setAdminOpen(true);
             }}
-            className="flex items-center gap-1.5 rounded-full bg-hero px-4 py-2 text-[12px] font-semibold text-on-hero shadow-sm transition hover:brightness-110"
+            className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 bg-hero px-4 text-[13px] font-semibold text-on-hero shadow-sm transition hover:brightness-110"
           >
-            <KeyRound size={14} className="text-gold" /> {t("Admin Sign In", "Mag-sign In (Admin)")}
+            <KeyRound size={15} className="text-gold" /> {t("Admin Sign In", "Mag-sign In (Admin)")}
           </button>
         </div>
       </header>

@@ -45,7 +45,7 @@ import {
   type LivenessAction,
   type LivenessProof,
 } from "../face";
-import { LanguageToggle, livenessPrompt, translateFaceHint, useLang } from "../i18n";
+import { LanguageSelect, livenessPrompt, translateFaceHint, useLang } from "../i18n";
 import { decodeQrFromFile, decodeQrFromVideo } from "../qr";
 import { useStore } from "../store";
 import { Avatar, PrimaryButton, RoleTag, cx, inputCls } from "../ui";
@@ -116,7 +116,7 @@ function FlowFrame({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <LanguageToggle dark />
+            <LanguageSelect dark compact />
             {!done && (
               <button
                 type="button"
@@ -425,64 +425,66 @@ export function CoreClockFlow({
                   mode === "out" ? "bg-gold text-on-accent" : "text-on-hero/75",
                 )}
               >
-                <LogOut size={13} /> Clock out
+                <LogOut size={13} /> {t("Clock out", "Mag-time out")}
               </button>
               <button
                 type="button"
                 onClick={() => setMode("resume")}
                 className={cx(
-                  "flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold transition",
+                  "flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12.5px] font-semibold transition",
                   mode === "resume" ? "bg-gold text-on-accent" : "text-on-hero/75",
                 )}
               >
-                <LogIn size={13} /> Open workspace
+                <LogIn size={13} /> {t("Open workspace", "Buksan ang portal")}
               </button>
             </div>
           )}
 
-          <div className="rounded-[24px] bg-on-hero/[0.06] p-5">
+          <div className="rounded-[22px] border border-white/10 bg-on-hero/[0.06] p-5">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-on-hero/60">
-                {mode === "resume" ? "Workspace sign-in" : mode === "in" ? "Time in" : "Time out"}
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-on-hero/70">
+                {mode === "resume" ? t("Workspace sign-in", "Pagpasok sa portal") : mode === "in" ? t("Time in", "Time in") : t("Time out", "Time out")}
               </p>
               <RoleTag role={worker.role} dark />
             </div>
             <p className="mt-1 font-mono text-[42px] font-medium leading-none tracking-tight">{fmtTime(nowMinutes())}</p>
-            <p className="mt-2 text-[12px] text-on-hero/70">
+            <p className="mt-2 text-[13px] text-on-hero/75">
               {ROLE_META[worker.role].label} · Shift {fmtTime(worker.shiftStart)} – {fmtTime(worker.shiftEnd)}
             </p>
             {mode === "in" && (
               <span
                 className={cx(
-                  "mt-3 inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                  "mt-3 inline-block rounded-lg px-2.5 py-1 text-[12px] font-semibold",
                   isLate ? "bg-clay/25 text-[#eaa98a]" : "bg-gold/25 text-gold",
                 )}
               >
-                {isLate ? `Late (${Math.max(1, nowMinutes() - worker.shiftStart)} min past start)` : "On time"}
+                {isLate
+                  ? `${t("Late", "Huli / Late")} (${Math.max(1, nowMinutes() - worker.shiftStart)} min)`
+                  : t("On time", "Nasa oras")}
               </span>
             )}
           </div>
 
           <div className={cx("mt-3 grid gap-2", sitePhoto && mode !== "resume" ? "grid-cols-2" : "grid-cols-1")}>
-            <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-on-hero/[0.07]">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/10 bg-on-hero/[0.07]">
               <img src={face.stampedImg} alt="Face ID" className="h-full w-full object-cover" />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2.5 pt-6">
-                <p className="flex items-center gap-1 text-[12px] font-semibold">
-                  <Check size={12} className="text-gold" /> Face ID
+                <p className="flex items-center gap-1 text-[12.5px] font-semibold">
+                  <Check size={13} className="text-gold" /> Face ID
                 </p>
-                <p className="text-[10px] text-on-hero/72">
-                  {face.enrolledDesc ? "3D 5-sample enrolled" : face.score != null ? `${face.score.toFixed(1)}% match` : "Verified"}
+                <p className="text-[11px] text-on-hero/75">
+                  {face.enrolledDesc ? t("3D 5-sample enrolled", "Na-enroll ang 3D Face ID") : face.score != null ? `${face.score.toFixed(1)}% match` : t("Verified", "Na-verify")}
                 </p>
               </div>
             </div>
             {sitePhoto && mode !== "resume" && (
-              <button type="button" onClick={() => setStep("photo")} className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-on-hero/[0.07] text-left">
+              <button type="button" onClick={() => setStep("photo")} className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/10 bg-on-hero/[0.07] text-left">
                 <img src={sitePhoto} alt="Location proof" className="h-full w-full object-cover" />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2.5 pt-6">
-                  <p className="flex items-center gap-1 text-[12px] font-semibold">
-                    <Check size={12} className="text-gold" /> Location
+                  <p className="flex items-center gap-1 text-[12.5px] font-semibold">
+                    <Check size={13} className="text-gold" /> {t("Location", "Lokasyon")}
                   </p>
-                  <p className="text-[10px] text-on-hero/72">Tap to retake</p>
+                  <p className="text-[11px] text-on-hero/75">{t("Tap to retake", "Pindutin para ulitin")}</p>
                 </div>
               </button>
             )}
@@ -490,37 +492,47 @@ export function CoreClockFlow({
 
           {mode === "in" && isLate && (
             <label className="mt-4 block">
-              <span className="text-[12px] font-medium text-on-hero/80">Late reason (optional · files a late note for HR)</span>
+              <span className="text-[13px] font-medium text-on-hero/85">
+                {t("Late reason (optional · files a late note for HR)", "Dahilan ng pagka-late (opsyonal)")}
+              </span>
               <textarea
                 value={lateReason}
                 onChange={(e) => setLateReason(e.target.value)}
                 rows={2}
-                placeholder="e.g. Heavy traffic along EDSA"
-                className="mt-1.5 w-full rounded-2xl bg-on-hero/[0.07] px-3.5 py-2.5 text-[13px] placeholder:text-on-hero/40"
+                placeholder={t("e.g. Heavy traffic along EDSA", "hal. Matinding trapik sa daan")}
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-on-hero/[0.07] px-3.5 py-2.5 text-[14px] placeholder:text-on-hero/40"
               />
             </label>
           )}
 
           {mode === "out" && (
             <label className="mt-4 block">
-              <span className="text-[12px] font-medium text-on-hero/80">
-                {worker.role === "ojt" ? "Daily OJT shift summary (optional)" : "End-of-day note (optional)"}
+              <span className="text-[13px] font-medium text-on-hero/85">
+                {worker.role === "ojt"
+                  ? t("Daily OJT shift summary (optional)", "Buod ng OJT ngayong araw (opsyonal)")
+                  : t("End-of-day note (optional)", "Tala sa pagtatapos ng araw (opsyonal)")}
               </span>
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
-                placeholder="Tasks finished today…"
-                className="mt-1.5 w-full rounded-2xl bg-on-hero/[0.07] px-3.5 py-2.5 text-[13px] placeholder:text-on-hero/40"
+                placeholder={t("Tasks finished today…", "Mga natapos na gawain ngayon…")}
+                className="mt-1.5 w-full rounded-2xl border border-white/10 bg-on-hero/[0.07] px-3.5 py-2.5 text-[14px] placeholder:text-on-hero/40"
               />
             </label>
           )}
 
-          {error && <p className="mt-3 rounded-2xl bg-clay/25 px-3.5 py-2.5 text-[12px] text-[#eaa98a]">{error}</p>}
+          {error && <p className="mt-3 rounded-xl bg-clay/25 px-3.5 py-2.5 text-[13px] text-[#eaa98a]">{error}</p>}
 
           <div className="mt-auto pt-6">
             <PrimaryButton tone="gold" disabled={busy} onClick={submit}>
-              {busy ? "Submitting…" : mode === "in" ? "Confirm Clock In" : mode === "out" ? "Confirm Clock Out" : "Open My Workspace"}
+              {busy
+                ? t("Submitting…", "Isinusumite…")
+                : mode === "in"
+                  ? t("Confirm Clock In", "Kumpirmahin ang Time In")
+                  : mode === "out"
+                    ? t("Confirm Clock Out", "Kumpirmahin ang Time Out")
+                    : t("Open My Workspace", "Buksan ang Aking Portal")}
             </PrimaryButton>
           </div>
         </>
@@ -534,14 +546,14 @@ export function CoreClockFlow({
               <Check size={44} strokeWidth={2.6} />
             </span>
           </div>
-          <p className="mt-8 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-gold">
+          <p className="mt-8 font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-gold">
             {worker.name} · {mode === "in" ? "TIME IN" : "TIME OUT"}
           </p>
           <p className="mt-2 font-mono text-[46px] font-semibold leading-none tracking-tight">{fmtTime(doneTime)}</p>
-          <p className="mt-3 max-w-[320px] text-[14px] text-on-hero/75">{doneSummary}</p>
+          <p className="mt-3 max-w-[320px] text-[14.5px] text-on-hero/80">{doneSummary}</p>
           <div className="mt-auto w-full pt-8">
             <PrimaryButton tone="gold" onClick={onClose}>
-              Continue
+              {t("Continue", "Magpatuloy")}
             </PrimaryButton>
           </div>
         </div>
@@ -559,6 +571,7 @@ function CoreQrStep({
   onVerify: (code: string) => Promise<CoreWorker>;
   onDone: (w: CoreWorker) => void;
 }) {
+  const { t } = useLang();
   const cam = useCamera("environment");
   const fileRef = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState<CoreWorker | null>(null);
@@ -582,7 +595,7 @@ function CoreQrStep({
       }
       setFound(w);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid badge");
+      setError(err instanceof Error ? err.message : t("Invalid badge", "Hindi valid na badge"));
     } finally {
       checkingRef.current = false;
       setChecking(false);
@@ -617,15 +630,18 @@ function CoreQrStep({
 
   useEffect(() => {
     if (!found) return;
-    const t = setTimeout(() => onDone(found), 750);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => onDone(found), 750);
+    return () => clearTimeout(timer);
   }, [found]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
       <StepHeading
-        title="Scan office ID badge"
-        body="Hold your ARC-CORE QR badge inside the frame, upload a badge photo, or enter your Employee ID."
+        title={t("Scan office ID badge", "I-scan ang office ID badge")}
+        body={t(
+          "Hold your ARC-CORE QR badge inside the frame, upload a badge photo, or enter your Employee ID.",
+          "Itapat ang iyong ARC-CORE QR badge sa frame, mag-upload ng larawan, o ilagay ang Employee ID.",
+        )}
       />
       <CameraFeed cam={cam} className="aspect-square w-full rounded-[26px]">
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
@@ -653,10 +669,10 @@ function CoreQrStep({
             )}
           </div>
         </div>
-        <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/65 px-3.5 py-2.5 text-[12px] backdrop-blur">
+        <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/65 px-3.5 py-2.5 text-[12.5px] backdrop-blur">
           {found ? (
             <span className="flex items-center gap-2 text-gold">
-              <ShieldCheck size={15} /> Verified · <span className="font-mono">{found.employeeNo}</span>
+              <ShieldCheck size={15} /> {t("Verified", "Na-verify")} · <span className="font-mono">{found.employeeNo}</span>
             </span>
           ) : error ? (
             <span className="flex items-center gap-2 text-[#eaa98a]">
@@ -664,7 +680,11 @@ function CoreQrStep({
             </span>
           ) : (
             <span className="text-on-hero/85">
-              {checking ? "Checking badge…" : cam.state === "live" ? "Scanning for ARC-CORE badge…" : "Scan badge photo or enter Employee ID"}
+              {checking
+                ? t("Checking badge…", "Sinusuri ang badge…")
+                : cam.state === "live"
+                  ? t("Scanning for ARC-CORE badge…", "Naghahanap ng ARC-CORE badge…")
+                  : t("Scan badge photo or enter Employee ID", "Mag-upload ng larawan ng badge o ilagay ang ID")}
             </span>
           )}
         </div>
@@ -682,7 +702,7 @@ function CoreQrStep({
           setError("");
           const decoded = await decodeQrFromFile(f).catch(() => null);
           if (!decoded) {
-            setError("No QR code detected in image.");
+            setError(t("No QR code detected in image.", "Walang QR code na nakita sa larawan."));
             return;
           }
           await handleCode(decoded);

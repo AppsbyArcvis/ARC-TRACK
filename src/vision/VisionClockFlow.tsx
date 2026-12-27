@@ -48,7 +48,7 @@ import {
   type LivenessAction,
   type LivenessProof,
 } from "../face";
-import { LanguageToggle, livenessPrompt, translateFaceHint, useLang } from "../i18n";
+import { LanguageSelect, livenessPrompt, translateFaceHint, useLang } from "../i18n";
 import { decodeQrFromFile, decodeQrFromVideo } from "../qr";
 import { useStore } from "../store";
 import { Avatar, PrimaryButton, ProofPhoto, cx, inputCls, useNow } from "../ui";
@@ -123,7 +123,7 @@ function FlowFrame({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <LanguageToggle dark />
+            <LanguageSelect dark compact />
             {!done && (
               <button type="button" onClick={onClose} aria-label="Cancel" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-on-hero/10 hover:bg-on-hero/15">
                 <X size={18} />

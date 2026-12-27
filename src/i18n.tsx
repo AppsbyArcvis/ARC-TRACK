@@ -61,15 +61,51 @@ export function LanguageToggle({
       onClick={toggle}
       aria-label={lang === "tl" ? "Switch language to English" : "Ilipat ang wika sa Tagalog"}
       title={lang === "tl" ? "Switch to English" : "Ilipat sa Tagalog"}
-      className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold tracking-wide transition hover:scale-105 ${
+      className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[12.5px] font-semibold tracking-wide transition hover:brightness-105 ${
         dark
-          ? "bg-on-hero/12 text-on-hero ring-1 ring-on-hero/15 hover:bg-on-hero/18"
-          : "bg-surface text-fg ring-1 ring-line"
+          ? "border-on-hero/20 bg-on-hero/12 text-on-hero hover:bg-on-hero/18"
+          : "border-line bg-surface text-fg"
       } ${className}`}
     >
-      <Languages size={13} className={dark ? "text-gold" : "text-gold-ink"} />
-      <span>{lang === "tl" ? "TL" : "EN"}</span>
+      <Languages size={14} className={dark ? "text-gold" : "text-gold-ink"} />
+      <span>{lang === "tl" ? "Tagalog" : "English"}</span>
     </button>
+  );
+}
+
+export function LanguageSelect({
+  className = "",
+  compact = false,
+  dark = false,
+}: {
+  className?: string;
+  compact?: boolean;
+  dark?: boolean;
+}) {
+  const { lang, setLang } = useLang();
+  return (
+    <label
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 transition focus-within:border-gold ${
+        compact ? "h-9 text-[12px]" : "h-10 text-[13.5px]"
+      } ${
+        dark
+          ? "border-on-hero/20 bg-on-hero/12 text-on-hero"
+          : "border-line bg-surface text-fg"
+      } ${className}`}
+    >
+      <Languages size={compact ? 14 : 15} className={`shrink-0 ${dark ? "text-gold" : "text-gold-ink"}`} />
+      <select
+        value={lang}
+        onChange={(e) => setLang(e.target.value === "tl" ? "tl" : "en")}
+        aria-label={lang === "tl" ? "Piliin ang wika" : "Select language"}
+        className={`cursor-pointer bg-transparent pr-1 font-semibold outline-none ${
+          dark ? "text-on-hero" : "text-fg"
+        }`}
+      >
+        <option value="en">{compact ? "EN" : "English"}</option>
+        <option value="tl">{compact ? "TL" : "Tagalog"}</option>
+      </select>
+    </label>
   );
 }
 

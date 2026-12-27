@@ -36,6 +36,7 @@ import {
   type VisionReceipt,
   type VisionReceiptLine,
 } from "../data";
+import { useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   Card,
@@ -76,31 +77,32 @@ export function useSiteBudgetSummaries() {
   }, [visionSupervisors, vision.bom, vision.receipts]);
 }
 
-function BudgetStatusBadge({ status, pct }: { status: SiteBudgetSummary["status"]; pct: number }) {
+export function BudgetStatusBadge({ status, pct }: { status: SiteBudgetSummary["status"]; pct: number }) {
+  const { t } = useLang();
   if (status === "over-budget") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-absent/18 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-absent-ink">
-        <AlertTriangle size={11} /> Over Budget · {pct.toFixed(0)}%
+      <span className="inline-flex items-center gap-1 rounded-lg bg-absent/18 px-2.5 py-1 font-mono text-[11px] font-semibold text-absent-ink">
+        <AlertTriangle size={12} /> {t("Over Budget", "Lagpas sa Badyet")} · {pct.toFixed(0)}%
       </span>
     );
   }
   if (status === "warning") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-clay/18 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-clay-ink">
-        <BellRing size={11} /> Near Limit · {pct.toFixed(0)}%
+      <span className="inline-flex items-center gap-1 rounded-lg bg-clay/18 px-2.5 py-1 font-mono text-[11px] font-semibold text-clay-ink">
+        <BellRing size={12} /> {t("Near Limit", "Malapit sa Limit")} · {pct.toFixed(0)}%
       </span>
     );
   }
   if (status === "unbudgeted") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-fg/[0.08] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-muted">
-        No BOM Yet
+      <span className="inline-flex items-center gap-1 rounded-lg bg-fg/[0.08] px-2.5 py-1 font-mono text-[11px] font-semibold text-muted">
+        {t("No BOM Yet", "Wala Pang BOM")}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-gold-ink">
-      <CheckCircle2 size={11} /> On Track · {pct.toFixed(0)}%
+    <span className="inline-flex items-center gap-1 rounded-lg bg-gold/20 px-2.5 py-1 font-mono text-[11px] font-semibold text-gold-ink">
+      <CheckCircle2 size={12} /> {t("On Track", "Nasa Badyet")} · {pct.toFixed(0)}%
     </span>
   );
 }
@@ -114,6 +116,7 @@ export function BudgetAlertBanner({
   compact?: boolean;
 }) {
   const { settings } = useStore();
+  const { t } = useLang();
   const { overBudget, warnings, summaries } = useSiteBudgetSummaries();
   const cur = settings.currency;
   const alerted = [...overBudget, ...warnings];
@@ -123,8 +126,8 @@ export function BudgetAlertBanner({
   return (
     <Card
       className={cx(
-        "border-0 p-4 ring-1",
-        hasOver ? "bg-absent/12 ring-absent/40" : "bg-clay/12 ring-clay/40",
+        "p-4",
+        hasOver ? "border-absent/45 bg-absent/12" : "border-clay/45 bg-clay/12",
         compact ? "mb-4" : "mt-4",
       )}
     >
@@ -132,35 +135,44 @@ export function BudgetAlertBanner({
         <div className="flex min-w-0 items-start gap-3">
           <span
             className={cx(
-              "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-2xl",
+              "mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl",
               hasOver ? "bg-absent/20 text-absent-ink" : "bg-clay/20 text-clay-ink",
             )}
           >
             {hasOver ? <AlertTriangle size={18} /> : <BellRing size={18} />}
           </span>
           <div className="min-w-0">
-            <p className={cx("font-mono text-[10px] font-semibold uppercase tracking-[0.14em]", hasOver ? "text-absent-ink" : "text-clay-ink")}>
-              Site Budget Notifier · {alerted.length} of {summaries.length} site{summaries.length === 1 ? "" : "s"} flagged
+            <p className={cx("font-mono text-[11px] font-semibold uppercase tracking-[0.1em]", hasOver ? "text-absent-ink" : "text-clay-ink")}>
+              {t(
+                `Site Budget Notifier · ${alerted.length} of ${summaries.length} site${summaries.length === 1 ? "" : "s"} flagged`,
+                `Abiso sa Badyet · ${alerted.length} sa ${summaries.length} na site`,
+              )}
             </p>
-            <p className="mt-0.5 text-[14px] font-semibold">
+            <p className="mt-0.5 text-[14.5px] font-bold">
               {hasOver
-                ? `${overBudget.length} site${overBudget.length === 1 ? " is" : "s are"} overspending the estimated BOM budget`
-                : `${warnings.length} site${warnings.length === 1 ? " is" : "s are"} approaching the budget alert threshold`}
+                ? t(
+                    `${overBudget.length} site${overBudget.length === 1 ? " is" : "s are"} overspending the estimated BOM budget`,
+                    `${overBudget.length} na site ay lagpas na sa tinantyang badyet`,
+                  )
+                : t(
+                    `${warnings.length} site${warnings.length === 1 ? " is" : "s are"} approaching the budget alert threshold`,
+                    `${warnings.length} na site ay malapit na sa limit ng badyet`,
+                  )}
             </p>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {alerted.map((s) => (
                 <span
                   key={s.siteId}
                   className={cx(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                    "inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-medium",
                     s.status === "over-budget" ? "bg-absent/15 text-absent-ink" : "bg-clay/15 text-clay-ink",
                   )}
                 >
                   <strong>{s.siteName}</strong>
                   <span>
                     {s.status === "over-budget"
-                      ? `over by ${fmtMoney(s.actualSpent - s.estimatedBudget, cur, 0)} (${s.utilizationPct.toFixed(0)}%)`
-                      : `${s.utilizationPct.toFixed(0)}% used`}
+                      ? `${t("over by", "sobra ng")} ${fmtMoney(s.actualSpent - s.estimatedBudget, cur, 0)} (${s.utilizationPct.toFixed(0)}%)`
+                      : `${s.utilizationPct.toFixed(0)}% ${t("used", "nagamit")}`}
                   </span>
                 </span>
               ))}
@@ -171,11 +183,11 @@ export function BudgetAlertBanner({
           type="button"
           onClick={onOpenBudget}
           className={cx(
-            "inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-[12px] font-semibold transition hover:brightness-105",
+            "inline-flex h-10 shrink-0 items-center gap-1 rounded-xl px-4 text-[13px] font-semibold transition hover:brightness-105",
             hasOver ? "bg-absent text-white" : "bg-hero text-gold",
           )}
         >
-          Review Budgets <ChevronRight size={14} />
+          {t("Review Budgets", "Suriin ang Badyet")} <ChevronRight size={15} />
         </button>
       </div>
     </Card>
@@ -184,6 +196,7 @@ export function BudgetAlertBanner({
 
 export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
   const { visionSupervisors, vision, settings, call, session } = useStore();
+  const { t } = useLang();
   const isCeo = session?.kind === "ceo";
   const cur = settings.currency;
   const { summaries, overBudget, warnings, totalEstimated, totalActual } = useSiteBudgetSummaries();
@@ -214,7 +227,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
     try {
       await call(`/api/vision/bom/${item.id}`, "DELETE");
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not delete BOM item");
+      setErr(e instanceof Error ? e.message : t("Could not delete BOM item", "Hindi mabura ang item sa BOM"));
     } finally {
       setBusyId(null);
     }
@@ -226,7 +239,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
     try {
       await call(`/api/vision/receipts/${receipt.id}`, "DELETE");
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not delete receipt");
+      setErr(e instanceof Error ? e.message : t("Could not delete receipt", "Hindi mabura ang resibo"));
     } finally {
       setBusyId(null);
     }
@@ -235,8 +248,10 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
   if (visionSupervisors.length === 0) {
     return (
       <>
-        <PageTitle kicker="ARC-VISION · Budget & BOM" title="Site Budget Tracker" showMobileLogo />
-        <Empty icon={FileSpreadsheet}>Create a project site first in Sites before uploading a Bill of Materials.</Empty>
+        <PageTitle kicker={t("ARC-VISION · Budget & BOM", "ARC-VISION · Badyet at BOM")} title={t("Site Budget Tracker", "Tracker ng Badyet ng Site")} showMobileLogo />
+        <Empty icon={FileSpreadsheet}>
+          {t("Create a project site first in Sites before uploading a Bill of Materials.", "Gumawa muna ng site bago mag-upload ng Bill of Materials.")}
+        </Empty>
       </>
     );
   }
@@ -246,8 +261,8 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
   return (
     <>
       <PageTitle
-        kicker={lockedSiteId ? `ARC-VISION · ${activeSite?.siteName || "Site"}` : `ARC-VISION · ${visionSupervisors.length} Project Sites`}
-        title="Budget Tracker & Receipt Scanner"
+        kicker={lockedSiteId ? `ARC-VISION · ${activeSite?.siteName || "Site"}` : `ARC-VISION · ${visionSupervisors.length} ${t("Project Sites", "Mga Site")}`}
+        title={t("Budget Tracker & Receipt Scanner", "Badyet at Scanner ng Resibo")}
         showMobileLogo
         action={
           activeSite ? (
@@ -255,17 +270,17 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
               <button
                 type="button"
                 onClick={() => setScannerOpen(true)}
-                className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent shadow-sm transition hover:brightness-105"
+                className="flex h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-[13.5px] font-semibold text-on-accent shadow-sm transition hover:brightness-105"
               >
-                <ScanLine size={15} /> Scan Receipt
+                <ScanLine size={15} /> {t("Scan Receipt", "I-scan ang Resibo")}
               </button>
               {isCeo && (
                 <button
                   type="button"
                   onClick={() => setUploadOpen(true)}
-                  className="flex items-center gap-1.5 rounded-full bg-hero px-4 py-2.5 text-[13px] font-semibold text-on-hero shadow-sm transition hover:brightness-110"
+                  className="flex h-10 items-center gap-1.5 rounded-xl border border-line/50 bg-hero px-4 text-[13.5px] font-semibold text-on-hero shadow-sm transition hover:brightness-110"
                 >
-                  <Upload size={14} className="text-gold" /> Upload BOM
+                  <Upload size={15} className="text-gold" /> {t("Upload BOM", "Mag-upload ng BOM")}
                 </button>
               )}
             </div>
@@ -277,23 +292,23 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
       {!lockedSiteId && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Total Est. Budget" value={fmtMoney(totalEstimated, cur, 0)} sub={`${summaries.length} project sites`} />
-            <Stat label="Actual Spent" value={fmtMoney(totalActual, cur, 0)} sub={`${(vision.receipts ?? []).length} receipts logged`} tone="gold" />
+            <Stat label={t("Total Est. Budget", "Kabuuang Badyet")} value={fmtMoney(totalEstimated, cur, 0)} sub={`${summaries.length} ${t("project sites", "na site")}`} />
+            <Stat label={t("Actual Spent", "Aktwal na Nagastos")} value={fmtMoney(totalActual, cur, 0)} sub={`${(vision.receipts ?? []).length} ${t("receipts logged", "resibong naitala")}`} tone="gold" />
             <Stat
-              label={totalRemaining < 0 ? "Total Overspent" : "Remaining"}
+              label={totalRemaining < 0 ? t("Total Overspent", "Labis na Nagastos") : t("Remaining", "Natitira")}
               value={fmtMoney(Math.abs(totalRemaining), cur, 0)}
-              sub={totalEstimated > 0 ? `${Math.round((totalActual / totalEstimated) * 100)}% utilized` : "No BOM uploaded"}
+              sub={totalEstimated > 0 ? `${Math.round((totalActual / totalEstimated) * 100)}% ${t("utilized", "nagamit")}` : t("No BOM uploaded", "Wala pang BOM")}
               tone={totalRemaining < 0 ? "clay" : "gold"}
             />
             <Stat
-              label="Budget Alerts"
+              label={t("Budget Alerts", "Mga Abiso sa Badyet")}
               value={overBudget.length + warnings.length}
-              sub={`${overBudget.length} over · ${warnings.length} near limit`}
+              sub={`${overBudget.length} ${t("over", "sobra")} · ${warnings.length} ${t("near limit", "malapit")}`}
               tone={overBudget.length > 0 || warnings.length > 0 ? "clay" : "gold"}
             />
           </div>
 
-          <SectionTitle>Monitor Sites (Select a Site)</SectionTitle>
+          <SectionTitle>{t("Monitor Sites (Select a Site)", "Pumili ng Site")}</SectionTitle>
           <div className="grid gap-3 md:grid-cols-2">
             {summaries.map((s) => {
               const selected = s.siteId === effectiveSiteId;
@@ -304,15 +319,15 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                   type="button"
                   onClick={() => setSelectedSiteId(s.siteId)}
                   className={cx(
-                    "rounded-[24px] bg-surface p-4 text-left transition ring-1",
-                    selected ? "ring-2 ring-gold shadow-sm" : "ring-line hover:bg-fg/[0.02]",
+                    "rounded-[22px] border bg-surface p-4 text-left transition",
+                    selected ? "border-gold ring-1 ring-gold" : "border-line hover:bg-fg/[0.03]",
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-[15px] font-semibold">{s.siteName}</p>
-                      <p className="text-[12px] text-muted">
-                        Manager: {s.supervisorName} · {s.bomCount} BOM items · {s.receiptCount} receipts
+                      <p className="truncate text-[15.5px] font-bold">{s.siteName}</p>
+                      <p className="text-[12.5px] text-muted">
+                        Manager: {s.supervisorName} · {s.bomCount} BOM · {s.receiptCount} {t("receipts", "resibo")}
                       </p>
                     </div>
                     <BudgetStatusBadge status={s.status} pct={s.utilizationPct} />

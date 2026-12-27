@@ -18,6 +18,7 @@ import {
   type VisionPayrollRelease,
   type VisionPerson,
 } from "../data";
+import { useLang } from "../i18n";
 import { useStore } from "../store";
 import { Avatar, Card, cx, Empty, KindTag, PageHeader, PrimaryButton, ProofPhoto, SectionTitle, Segmented, Sheet } from "../ui";
 
@@ -37,6 +38,7 @@ export function PayrollTab({
   headerAction?: ReactNode;
 }) {
   const { vision, settings, session, call } = useStore();
+  const { t } = useLang();
   const [weekEnd, setWeekEnd] = useState(() => weekEndFor(todayKey()));
   const [site, setSite] = useState("all");
   const [view, setView] = useState<"sheet" | "cards">("sheet");
@@ -188,60 +190,70 @@ export function PayrollTab({
   return (
     <>
       <PageHeader
-        kicker="Sunday–Saturday · Paid every Saturday"
+        kicker={t("Sunday–Saturday · Paid every Saturday", "Linggo–Sabado · Sahod tuwing Sabado")}
         title="Payroll"
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {headerAction}
-            <button type="button" onClick={exportCsv} className="flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-[12px] font-medium ring-1 ring-line hover:bg-fg/[0.04]">
-              <Download size={14} /> Export Sheet (.csv)
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-[13px] font-semibold transition hover:bg-fg/[0.04]"
+            >
+              <Download size={14} /> {t("Export Sheet (.csv)", "I-export (.csv)")}
             </button>
           </div>
         }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-1 items-center justify-between gap-2 rounded-2xl bg-surface px-3 py-2 ring-1 ring-line sm:max-w-sm">
-          <button type="button" onClick={() => setWeekEnd(addDays(weekEnd, -7))} aria-label="Previous week" className="grid h-8 w-8 place-items-center rounded-full hover:bg-fg/[0.05]">
+        <div className="flex flex-1 items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 sm:max-w-sm">
+          <button type="button" onClick={() => setWeekEnd(addDays(weekEnd, -7))} aria-label="Previous week" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-fg/[0.06]">
             <ChevronLeft size={16} />
           </button>
           <div className="text-center">
-            <p className="text-[14px] font-semibold">{weekLabel(weekEnd)}</p>
-            <p className="font-mono text-[10px] text-muted">Payday Sat {fmtDate(weekEnd, { month: "short", day: "numeric", year: "numeric" })}</p>
+            <p className="text-[14px] font-bold">{weekLabel(weekEnd)}</p>
+            <p className="font-mono text-[11px] text-muted">{t("Payday Sat", "Sahod Sab")} {fmtDate(weekEnd, { month: "short", day: "numeric", year: "numeric" })}</p>
           </div>
-          <button type="button" onClick={() => setWeekEnd(addDays(weekEnd, 7))} aria-label="Next week" className="grid h-8 w-8 place-items-center rounded-full hover:bg-fg/[0.05]">
+          <button type="button" onClick={() => setWeekEnd(addDays(weekEnd, 7))} aria-label="Next week" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-fg/[0.06]">
             <ChevronRight size={16} />
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {siteFilter && (
-            <select value={site} onChange={(e) => setSite(e.target.value)} className="rounded-2xl border border-line bg-surface px-3 py-2.5 text-[12px] font-medium text-fg">
-              <option value="all">All sites ({workers.length})</option>
+            <select
+              value={site}
+              onChange={(e) => setSite(e.target.value)}
+              className="h-10 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-fg focus:border-gold"
+            >
+              <option value="all">{t("All sites", "Lahat ng site")} ({workers.length})</option>
               {supList.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.siteName}
                 </option>
               ))}
-              {workers.some((w) => !w.supervisorId && w.kind !== "supervisor") && <option value="none">Unassigned</option>}
+              {workers.some((w) => !w.supervisorId && w.kind !== "supervisor") && (
+                <option value="none">{t("Unassigned", "Walang site")}</option>
+              )}
             </select>
           )}
           <Segmented
             value={view}
             onChange={setView}
             options={[
-              { value: "sheet", label: "Sheet", icon: SheetIcon },
-              { value: "cards", label: "Cards", icon: LayoutGrid },
+              { value: "sheet", label: t("Sheet", "Talahanayan"), icon: SheetIcon },
+              { value: "cards", label: t("Cards", "Mga Card"), icon: LayoutGrid },
             ]}
           />
         </div>
       </div>
 
-      <div className="mt-4 rounded-[26px] bg-hero p-5 text-on-hero shadow-sm">
+      <div className="mt-4 rounded-[22px] border border-white/10 bg-hero p-5 text-on-hero shadow-sm">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-on-hero/60">
-              {release ? `Released ${fmtDate(release.releasedAt.slice(0, 10))}` : "Net payroll due Saturday"} · {lines.length} personnel
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-on-hero/70">
+              {release ? `${t("Released", "Naibigay")} ${fmtDate(release.releasedAt.slice(0, 10))}` : t("Net payroll due Saturday", "Kabuuang sahod sa Sabado")} · {lines.length} {t("personnel", "tauhan")}
             </p>
             <p className="mt-1.5 font-mono text-[38px] font-semibold leading-none tracking-tight">{fmtMoney(tot.net, cur)}</p>
           </div>

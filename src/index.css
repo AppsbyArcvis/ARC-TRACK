@@ -1,12 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Palette derived from the Arcvis brand mark: mauve gray, clay, gold, plum and ink outline (no pure white). */
 @theme inline {
-  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-desk: var(--desk);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -57,8 +57,8 @@
   --bg: #0d080b;
   --surface: #211820;
   --fg: #f7ede0;
-  --line: #3e3039;
-  --muted: #b5a8ae;
+  --line: #4a3a45;
+  --muted: #bfb2b8;
   --hero: #3a2532;
   --on-hero: #f7ede0;
   --on-accent: #1c1017;
@@ -69,7 +69,7 @@
   --absent-ink: #e3b3cf;
   --role-exec: #8a5c7d;
   --logo-outline: #f7ede0;
-  --logo-line: #b5a8ae;
+  --logo-line: #bfb2b8;
   color-scheme: dark;
 }
 
@@ -84,16 +84,33 @@
     overscroll-behavior: none;
   }
   html {
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  @media (min-width: 640px) {
+    html {
+      font-size: 16.5px;
+    }
+  }
+  @media (min-width: 1024px) {
+    html {
+      font-size: 17px;
+    }
+  }
   body {
+    line-height: 1.5;
     @apply bg-desk font-sans text-fg;
   }
   input,
   textarea,
   select {
     @apply outline-none;
+  }
+  select option,
+  select optgroup {
+    background-color: var(--surface);
+    color: var(--fg);
   }
 }
 

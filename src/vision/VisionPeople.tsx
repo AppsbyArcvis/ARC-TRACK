@@ -107,7 +107,7 @@ export function VisionWorkersTab() {
         <select
           value={siteFilter}
           onChange={(e) => setSiteFilter(e.target.value)}
-          className="rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-[13px] font-medium"
+          className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-fg focus:border-gold"
         >
           <option value="all">All sites ({visionWorkers.length})</option>
           {visionSupervisors.map((s) => (

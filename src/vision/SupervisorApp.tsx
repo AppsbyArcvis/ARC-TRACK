@@ -315,19 +315,19 @@ function SiteTab({
                   </div>
                 </button>
                 {s.tone === "ot" ? (
-                  <button type="button" onClick={() => onAction("ot-end", w)} className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-semibold text-on-accent">
+                  <button type="button" onClick={() => onAction("ot-end", w)} className="h-9 rounded-xl bg-gold px-3.5 text-[12px] font-semibold text-on-accent">
                     End OT
                   </button>
                 ) : !s.rec ? (
-                  <button type="button" onClick={() => onAction("in", w)} className="rounded-full bg-hero px-3 py-1.5 text-[11px] font-semibold text-on-hero">
+                  <button type="button" onClick={() => onAction("in", w)} className="h-9 rounded-xl bg-hero px-3.5 text-[12px] font-semibold text-on-hero">
                     In
                   </button>
                 ) : s.rec.timeOut == null ? (
-                  <button type="button" onClick={() => onAction("out", w)} className="rounded-full bg-fg/[0.08] px-3 py-1.5 text-[11px] font-semibold">
+                  <button type="button" onClick={() => onAction("out", w)} className="h-9 rounded-xl border border-line bg-fg/[0.08] px-3.5 text-[12px] font-semibold">
                     Out
                   </button>
                 ) : s.otPhase === "ready" ? (
-                  <button type="button" onClick={() => onAction("ot-start", w)} className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-semibold text-on-accent">
+                  <button type="button" onClick={() => onAction("ot-start", w)} className="h-9 rounded-xl bg-gold px-3.5 text-[12px] font-semibold text-on-accent">
                     Start OT
                   </button>
                 ) : (
@@ -344,6 +344,7 @@ function SiteTab({
 
 function CrewTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (k: SheetKind, w?: VisionPerson) => void }) {
   const { vision, settings } = useStore();
+  const { t } = useLang();
   const [q, setQ] = useState("");
   const today = todayKey();
   const cur = settings.currency;
@@ -351,14 +352,14 @@ function CrewTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (k: S
 
   return (
     <>
-      <PageHeader kicker={`${workers.length} workers under you`} title="Crew" />
-      <div className="relative flex items-center rounded-2xl bg-surface px-3.5 ring-1 ring-line focus-within:ring-2 focus-within:ring-gold">
-        <Search size={16} className="shrink-0 text-fg/40" />
+      <PageHeader kicker={`${workers.length} ${t("workers under you", "tauhan sa ilalim mo")}`} title={t("Crew", "Mga Tauhan")} />
+      <div className="relative flex h-11 items-center rounded-xl border border-line bg-surface px-3.5 focus-within:border-gold">
+        <Search size={16} className="shrink-0 text-fg/45" />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search name, role or ID"
-          className="w-full bg-transparent px-3 py-3 text-[14px] text-fg placeholder:text-fg/45 focus:outline-none"
+          placeholder={t("Search name, role or ID", "Maghanap ng pangalan, trabaho o ID")}
+          className="w-full bg-transparent px-3 text-[14px] text-fg placeholder:text-fg/45 focus:outline-none"
         />
       </div>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -371,31 +372,31 @@ function CrewTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (k: S
               <button type="button" onClick={() => onSheet("detail", w)} className="flex w-full items-center gap-3 p-4 text-left">
                 <Avatar name={w.name} kind="worker" size={48} photo={w.avatarPhoto} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold">{w.name}</p>
-                  <p className="truncate text-[12px] text-muted">
+                  <p className="truncate text-[15.5px] font-bold">{w.name}</p>
+                  <p className="truncate text-[12.5px] text-muted">
                     {w.role} · <span className="font-mono">{w.employeeNo}</span>
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
                     <span className={cx("h-2 w-2 rounded-full", LIVE_DOT[s.tone])} /> {s.label}
                     {enrolled ? (
-                      <span className="ml-1 rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-medium text-gold-ink">3D Face ID</span>
+                      <span className="ml-1 rounded-lg bg-gold/20 px-2 py-0.5 text-[11px] font-semibold text-gold-ink">3D Face ID</span>
                     ) : (
-                      <span className="ml-1 rounded-full bg-clay/20 px-2 py-0.5 text-[10px] font-medium text-clay-ink">No Face ID</span>
+                      <span className="ml-1 rounded-lg bg-clay/20 px-2 py-0.5 text-[11px] font-semibold text-clay-ink">{t("No Face ID", "Walang Face ID")}</span>
                     )}
                   </p>
                 </div>
-                <ChevronRight size={18} className="text-fg/35" />
+                <ChevronRight size={18} className="text-fg/40" />
               </button>
               {activeLoan && (
-                <p className="mx-4 -mt-1 mb-3 rounded-xl bg-mauve/15 px-3 py-1.5 text-[11px] text-mauve-ink">
-                  Loan balance {fmtMoney(loanBalance(activeLoan, today), cur, 0)} of {fmtMoney(activeLoan.amount, cur, 0)}
+                <p className="mx-4 -mt-1 mb-3 rounded-xl bg-mauve/15 px-3 py-1.5 text-[12px] text-mauve-ink">
+                  {t("Loan balance", "Balanse ng utang")} {fmtMoney(loanBalance(activeLoan, today), cur, 0)} / {fmtMoney(activeLoan.amount, cur, 0)}
                 </p>
               )}
               <div className="grid grid-cols-3 border-t border-line">
                 {[
-                  { k: "cash" as const, label: "Cash advance", icon: Banknote },
-                  { k: "loan" as const, label: "Loan", icon: HandCoins },
-                  { k: "ot" as const, label: "Request OT", icon: CalendarClock },
+                  { k: "cash" as const, label: t("Cash advance", "Bale"), icon: Banknote },
+                  { k: "loan" as const, label: t("Loan", "Pautang"), icon: HandCoins },
+                  { k: "ot" as const, label: t("Request OT", "Humingi ng OT"), icon: CalendarClock },
                 ].map((a) => (
                   <button
                     key={a.k}
@@ -1072,7 +1073,7 @@ function NotesTab({ workers }: { workers: VisionPerson[] }) {
               {t.label}
             </button>
           ))}
-          <select value={workerId} onChange={(e) => setWorkerId(e.target.value)} className="ml-auto rounded-full border border-line bg-surface px-3 py-1.5 text-[12px]">
+          <select value={workerId} onChange={(e) => setWorkerId(e.target.value)} className="ml-auto h-9 rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold text-fg focus:border-gold">
             <option value="">Whole site</option>
             {workers.map((w) => (
               <option key={w.id} value={w.id}>

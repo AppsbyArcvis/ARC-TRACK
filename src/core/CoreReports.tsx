@@ -108,7 +108,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
           <button
             type="button"
             onClick={exportCsv}
-            className="flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-[12px] font-medium ring-1 ring-line transition hover:bg-fg/[0.04]"
+            className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-[13px] font-semibold transition hover:bg-fg/[0.04]"
           >
             <Download size={14} /> Export CSV
           </button>
@@ -129,7 +129,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
           <select
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
-            className="rounded-full border border-line bg-surface px-3.5 py-2 text-[12px] font-medium text-fg focus:outline-none focus:ring-2 focus:ring-gold"
+            className="h-10 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-fg focus:border-gold"
           >
             <option value="all">All office workers ({workers.length})</option>
             {workers.map((w) => (
@@ -141,12 +141,12 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
         )}
       </div>
 
-      <div className="mt-4 flex items-center justify-between rounded-2xl bg-surface px-3.5 py-2.5 ring-1 ring-line">
-        <button type="button" onClick={() => shift(-1)} className="rounded-full px-3 py-1 text-[13px] font-medium hover:bg-fg/[0.05]">
+      <div className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-surface px-3.5 py-2.5">
+        <button type="button" onClick={() => shift(-1)} className="rounded-xl px-3 py-1.5 text-[13.5px] font-semibold hover:bg-fg/[0.06]">
           ‹ Prev
         </button>
-        <p className="font-mono text-[13px] font-semibold">{titleLabel}</p>
-        <button type="button" onClick={() => shift(1)} className="rounded-full px-3 py-1 text-[13px] font-medium hover:bg-fg/[0.05]">
+        <p className="font-mono text-[13.5px] font-semibold">{titleLabel}</p>
+        <button type="button" onClick={() => shift(1)} className="rounded-xl px-3 py-1.5 text-[13.5px] font-semibold hover:bg-fg/[0.06]">
           Next ›
         </button>
       </div>

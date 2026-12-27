@@ -26,7 +26,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       type="button"
       onClick={toggle}
       aria-label="Toggle theme"
-      className={`grid h-9 w-9 place-items-center rounded-full bg-surface text-fg ring-1 ring-line transition hover:scale-105 ${className}`}
+      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-fg transition hover:border-gold ${className}`}
     >
       {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
     </button>
