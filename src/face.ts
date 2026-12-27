@@ -52,6 +52,100 @@ let faceApiMod: FaceApiModule | null = null;
 let modelsPromise: Promise<FaceApiModule> | null = null;
 let modelsReady = false;
 let spoofCanvas: HTMLCanvasElement | null = null;
+let workCanvas: HTMLCanvasElement | null = null;
+
+// Precomputed gamma-lift lookup table (gamma ~ 0.72) for dim/low-light phone cameras
+const LOW_LIGHT_LUT = new Uint8ClampedArray(256);
+for (let i = 0; i < 256; i++) {
+  LOW_LIGHT_LUT[i] = Math.min(255, Math.round(Math.pow(i / 255, 0.72) * 255));
+}
+
+/**
+ * Normalizes any phone camera stream (4K, 1080p, portrait 9:16, landscape 16:9, or low-light)
+ * into a fast <= 512px working canvas with automatic low-light gamma lifting.
+ */
+function prepareNormalizedFrame(
+  source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
+): {
+  input: HTMLCanvasElement | HTMLVideoElement | HTMLImageElement;
+  w: number;
+  h: number;
+  scaleX: number;
+  scaleY: number;
+  lighting: "ok" | "dark" | "glare";
+} {
+  const srcW = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
+  const srcH = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+  if (typeof document === "undefined" || !srcW || !srcH) {
+    return { input: source, w: srcW, h: srcH, scaleX: 1, scaleY: 1, lighting: "ok" };
+  }
+
+  const maxDim = 512;
+  const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+  const w = Math.max(64, Math.round(srcW * scale));
+  const h = Math.max(64, Math.round(srcH * scale));
+
+  if (!workCanvas) workCanvas = document.createElement("canvas");
+  if (workCanvas.width !== w || workCanvas.height !== h) {
+    workCanvas.width = w;
+    workCanvas.height = h;
+  }
+  const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) {
+    return { input: source, w: srcW, h: srcH, scaleX: 1, scaleY: 1, lighting: "ok" };
+  }
+
+  ctx.drawImage(source, 0, 0, w, h);
+
+  // Sample center region luminance to detect dim lighting or harsh backlight glare
+  let lighting: "ok" | "dark" | "glare" = "ok";
+  try {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const x0 = Math.floor(w * 0.22);
+    const x1 = Math.ceil(w * 0.78);
+    const y0 = Math.floor(h * 0.18);
+    const y1 = Math.ceil(h * 0.82);
+    let lumSum = 0;
+    let brightCount = 0;
+    let samples = 0;
+    for (let y = y0; y < y1; y += 3) {
+      for (let x = x0; x < x1; x += 3) {
+        const idx = (y * w + x) * 4;
+        const l = 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+        lumSum += l;
+        if (l > 242) brightCount++;
+        samples++;
+      }
+    }
+    const meanLum = lumSum / Math.max(1, samples);
+    const brightRatio = brightCount / Math.max(1, samples);
+
+    if (meanLum < 72) {
+      lighting = meanLum < 40 ? "dark" : "ok";
+      // Lift shadows gently with LUT so dim phone cameras still yield accurate 128-D descriptors
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = LOW_LIGHT_LUT[d[i]];
+        d[i + 1] = LOW_LIGHT_LUT[d[i + 1]];
+        d[i + 2] = LOW_LIGHT_LUT[d[i + 2]];
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } else if (brightRatio > 0.35 && meanLum > 205) {
+      lighting = "glare";
+    }
+  } catch {
+    // Keep un-enhanced working canvas if getImageData fails
+  }
+
+  return {
+    input: workCanvas,
+    w,
+    h,
+    scaleX: srcW / w,
+    scaleY: srcH / h,
+    lighting,
+  };
+}
 
 /**
  * Loads high-accuracy SsdMobilenetv1 + full 68-point FaceLandmark68Net + 128-D ResNet-34 FaceRecognitionNet.
@@ -96,6 +190,7 @@ function centroid(pts: { x: number; y: number }[]): { x: number; y: number } {
 
 /**
  * Passive Presentation Attack Detection (PAD) for backlit screens & moiré pixel grids.
+ * Always runs on the raw unmodified video frame so low-light lifting cannot mask glare/moiré.
  */
 function analyzeScreenSpoof(
   source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
@@ -169,14 +264,15 @@ function analyzeScreenSpoof(
 
     const meanHigh = highFreqSum / Math.max(1, innerCount);
     const meanCoarse = coarseSum / Math.max(1, innerCount);
-    const moireDetected = meanHigh > 12 && meanHigh / (meanCoarse + 1) > 1.62;
+    // Calibrated so heavily-sharpened budget Android front ISPs don't false-trigger while screen moiré still triggers
+    const moireDetected = meanHigh > 15 && meanHigh / (meanCoarse + 1) > 1.75;
 
     const clippedRatio = clippedWhite / Math.max(1, innerCount);
     const borderDarkRatio = borderDark / Math.max(1, borderCount);
     const innerMeanLum = innerLumSum / Math.max(1, innerCount);
     const borderMeanLum = borderLumSum / Math.max(1, borderCount);
     const glareBezelDetected =
-      clippedRatio > 0.16 && borderDarkRatio > 0.45 && innerMeanLum - borderMeanLum > 95;
+      clippedRatio > 0.18 && borderDarkRatio > 0.48 && innerMeanLum - borderMeanLum > 100;
 
     if (moireDetected || glareBezelDetected) {
       return {
@@ -208,18 +304,28 @@ export async function analyzeFaceFrame(
     return { ok: false, reason: "no-face", hint: "Waiting for live camera stream…" };
   }
 
+  const rawW = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
+  const rawH = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+  const frame = source instanceof HTMLVideoElement ? prepareNormalizedFrame(source) : { input: source, w: rawW, h: rawH, scaleX: 1, scaleY: 1, lighting: "ok" as const };
+
   const detectorOpts = new faceapi.SsdMobilenetv1Options({
-    minConfidence: opts.allowTurnedPose ? 0.54 : 0.6,
+    minConfidence: opts.allowTurnedPose ? 0.52 : 0.58,
     maxResults: 4,
   });
 
   const detections = await faceapi
-    .detectAllFaces(source, detectorOpts)
+    .detectAllFaces(frame.input, detectorOpts)
     .withFaceLandmarks(false)
     .withFaceDescriptors();
 
   if (!detections || detections.length === 0) {
-    return { ok: false, reason: "no-face", hint: "Center face inside the oval in clear front lighting" };
+    const hint =
+      frame.lighting === "dark"
+        ? "Too dark — move toward light or brighten your phone screen"
+        : frame.lighting === "glare"
+          ? "Strong backlight detected — turn away from bright windows"
+          : "Center face inside the oval in clear front lighting";
+    return { ok: false, reason: "no-face", hint };
   }
 
   if (detections.length > 1) {
@@ -232,26 +338,35 @@ export async function analyzeFaceFrame(
 
   const det = detections[0];
   const score = det.detection.score;
-  const minScore = opts.allowTurnedPose ? 0.58 : 0.66;
+  const minScore = opts.allowTurnedPose ? 0.55 : 0.63;
   if (score < minScore) {
-    return { ok: false, reason: "low-confidence", hint: "Hold steady in brighter, even front lighting" };
+    const hint =
+      frame.lighting === "dark"
+        ? "Low light — step into brighter front lighting"
+        : frame.lighting === "glare"
+          ? "Glare detected — angle slightly away from bright light"
+          : "Hold steady in brighter, even front lighting";
+    return { ok: false, reason: "low-confidence", hint };
   }
 
-  const srcW = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
-  const srcH = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+  const srcW = frame.w;
+  const srcH = frame.h;
   const box = det.detection.box;
 
-  const relWidth = srcW ? box.width / srcW : 0.35;
+  // Normalize face scale against the shorter frame dimension so portrait 9:16 iPhones and wide 16:9 Androids behave consistently
+  const shortDim = Math.max(1, Math.min(srcW, srcH));
+  const relWidth = box.width / shortDim;
   const centerX = srcW ? (box.x + box.width / 2) / srcW : 0.5;
   const centerY = srcH ? (box.y + box.height / 2) / srcH : 0.5;
   const boxAspect = box.width / Math.max(1, box.height);
 
-  const minRelWidth = opts.allowSmallerCrop ? 0.14 : 0.19;
-  if (relWidth < minRelWidth) {
+  const minRelWidth = opts.allowSmallerCrop ? 0.14 : 0.2;
+  const minPixelWidth = opts.allowSmallerCrop ? 52 : 68;
+  if (relWidth < minRelWidth || box.width < minPixelWidth) {
     return { ok: false, reason: "too-far", hint: "Move closer so the face fills the oval" };
   }
 
-  if (!opts.allowSmallerCrop && (centerX < 0.18 || centerX > 0.82 || centerY < 0.15 || centerY > 0.85)) {
+  if (!opts.allowSmallerCrop && (centerX < 0.16 || centerX > 0.84 || centerY < 0.14 || centerY > 0.86)) {
     return { ok: false, reason: "off-center", hint: "Center the face inside the oval" };
   }
 
@@ -265,7 +380,7 @@ export async function analyzeFaceFrame(
   const eyeUnitY = eyeVecY / eyeDist;
 
   const rollDeg = Math.abs(Math.atan2(eyeVecY, eyeVecX) * (180 / Math.PI));
-  if (rollDeg > 22) {
+  if (rollDeg > 24) {
     return { ok: false, reason: "tilted", hint: "Keep head upright and level" };
   }
 
@@ -293,7 +408,7 @@ export async function analyzeFaceFrame(
   const dRight = Math.max(0, rightEye.x - noseTip.x);
   const yawSymmetry = Math.min(dLeft, dRight) / Math.max(dLeft, dRight, 1e-5);
 
-  if (!opts.allowTurnedPose && (yawSymmetry < 0.44 || Math.abs(rawJawYaw) > 0.16)) {
+  if (!opts.allowTurnedPose && (yawSymmetry < 0.42 || Math.abs(rawJawYaw) > 0.18)) {
     return { ok: false, reason: "turned", hint: "Look straight ahead directly at the camera" };
   }
   if (opts.allowTurnedPose && yawSymmetry < 0.12) {
@@ -306,7 +421,13 @@ export async function analyzeFaceFrame(
   const mouthOpenRatio = mouthOpen / Math.max(1, mouthWidth);
 
   if (source instanceof HTMLVideoElement && !opts.skipPassiveSpoof) {
-    const padCheck = analyzeScreenSpoof(source, box, srcW, srcH);
+    const rawBox = {
+      x: box.x * frame.scaleX,
+      y: box.y * frame.scaleY,
+      width: box.width * frame.scaleX,
+      height: box.height * frame.scaleY,
+    };
+    const padCheck = analyzeScreenSpoof(source, rawBox, rawW, rawH);
     if (padCheck.spoof) {
       return {
         ok: false,

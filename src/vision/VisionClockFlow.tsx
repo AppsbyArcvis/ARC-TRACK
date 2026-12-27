@@ -183,6 +183,10 @@ function QrStep({
   const lastTriedRef = useRef("");
   const checkingRef = useRef(false);
 
+  useEffect(() => {
+    void ensureFaceModels().catch(() => {});
+  }, []);
+
   const handleCode = async (raw: string) => {
     const clean = raw.trim();
     if (!clean || checkingRef.current || found) return;
@@ -394,6 +398,7 @@ function FaceStep({
   const maxNonRigidRef = useRef<number>(0);
 
   const matchHitsRef = useRef(0);
+  const lockMissesRef = useRef(0);
   const scoreSumRef = useRef(0);
   const enrollSamplesRef = useRef<number[][]>([]);
   const firedRef = useRef(false);
@@ -420,6 +425,7 @@ function FaceStep({
     maxNoseDepthRef.current = 0;
     maxNonRigidRef.current = 0;
     matchHitsRef.current = 0;
+    lockMissesRef.current = 0;
     scoreSumRef.current = 0;
     enrollSamplesRef.current = [];
     setProgress(0);
@@ -447,12 +453,14 @@ function FaceStep({
   useEffect(() => {
     if (modelsLoading || blockedUnenrolled || cam.state !== "live" || firedRef.current) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-    const timer = setInterval(async () => {
+    const tick = async () => {
       const { cam: liveCam, stamp: liveStamp, onDone: finishCb } = liveRef.current;
-      if (cancelled || busyRef.current || firedRef.current || !liveCam.videoRef.current) return;
+      if (cancelled || busyRef.current || firedRef.current) return;
       busyRef.current = true;
       try {
+        if (!liveCam.videoRef.current) return;
         const curStage = stageRef.current;
         const inTurnStage = livenessRequired && (curStage === "challenge-0" || curStage === "challenge-1");
         const res = await analyzeFaceFrame(liveCam.videoRef.current, {
@@ -596,9 +604,17 @@ function FaceStep({
             );
             setLiveSimilarity(cmp.similarityPct);
             if (!cmp.matched) {
-              restartChallenge(`Access denied — face does not match ${person.name.split(" ")[0]}'s biometric profile (${cmp.similarityPct}%).`);
+              matchHitsRef.current = 0;
+              scoreSumRef.current = 0;
+              lockMissesRef.current += 1;
+              if (lockMissesRef.current >= 3) {
+                restartChallenge(`Access denied — face does not match ${person.name.split(" ")[0]}'s biometric profile (${cmp.similarityPct}%).`);
+              } else {
+                setStatusMsg("Hold steady looking straight at the camera…");
+              }
               return;
             }
+            lockMissesRef.current = 0;
             setMismatchError("");
             matchHitsRef.current += 1;
             scoreSumRef.current += cmp.similarityPct;
@@ -735,12 +751,21 @@ function FaceStep({
         }
       } finally {
         busyRef.current = false;
+        if (!cancelled && !firedRef.current) {
+          timer = setTimeout(() => {
+            void tick();
+          }, 90);
+        }
       }
-    }, 220);
+    };
+
+    timer = setTimeout(() => {
+      void tick();
+    }, 60);
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
     };
   }, [
     modelsLoading,
