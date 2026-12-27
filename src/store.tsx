@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   DEFAULT_SETTINGS,
   ceoAsCoreWorker,
+  formatFaceTokenExpiry,
+  isFaceTokenExpired,
+  isFaceTokenId,
   nowMinutes,
   todayKey,
   type Bootstrap,
@@ -373,26 +376,55 @@ export function useStore() {
   return s;
 }
 
-/** Lazily loads a stored proof photo by id (or returns inline data URL directly). */
-export function usePhoto(id: string | undefined) {
+/** Lazily loads a stored proof photo by id with expired face-token detection. */
+export function usePhotoState(id: string | undefined): {
+  src: string;
+  loading: boolean;
+  expired: boolean;
+  expiresLabel: string | null;
+} {
   const { photo } = useStore();
-  const [src, setSrc] = useState<string>(() => (id && id.startsWith("data:image/") ? id : ""));
+  const isInline = Boolean(id && id.startsWith("data:image/"));
+  const preExpired = Boolean(id && !isInline && isFaceTokenExpired(id));
+  const expiresLabel = id && isFaceTokenId(id) ? formatFaceTokenExpiry(id) : null;
+  const [state, setState] = useState<{ src: string; loading: boolean; expired: boolean }>(() => ({
+    src: isInline && id ? id : "",
+    loading: Boolean(id && !isInline && !preExpired),
+    expired: preExpired,
+  }));
+
   useEffect(() => {
     if (!id) {
-      setSrc("");
+      setState({ src: "", loading: false, expired: false });
       return;
     }
     if (id.startsWith("data:image/")) {
-      setSrc(id);
+      setState({ src: id, loading: false, expired: false });
+      return;
+    }
+    if (isFaceTokenExpired(id)) {
+      setState({ src: "", loading: false, expired: true });
       return;
     }
     let alive = true;
+    setState({ src: "", loading: true, expired: false });
     photo(id)
-      .then((d) => alive && setSrc(d))
-      .catch(() => alive && setSrc(""));
+      .then((d) => alive && setState({ src: d, loading: false, expired: false }))
+      .catch((err) => {
+        if (!alive) return;
+        const msg = err instanceof Error ? err.message : "";
+        const expired = isFaceTokenId(id) && (/expired|410|not found/i.test(msg) || isFaceTokenExpired(id));
+        setState({ src: "", loading: false, expired });
+      });
     return () => {
       alive = false;
     };
   }, [id, photo]);
-  return src;
+
+  return { ...state, expiresLabel };
+}
+
+/** Lazily loads a stored proof photo by id (or returns inline data URL directly). */
+export function usePhoto(id: string | undefined) {
+  return usePhotoState(id).src;
 }

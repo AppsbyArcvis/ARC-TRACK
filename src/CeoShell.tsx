@@ -447,6 +447,7 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
     dbProvider,
     photoStorage,
     call,
+    query,
     exportBackupJson,
     importBackupJson,
     factoryReset,
@@ -819,6 +820,42 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
             </div>
 
             {backupMsg && <p className="rounded-2xl bg-gold/15 px-3.5 py-2 text-[12px] font-medium text-gold-ink">{backupMsg}</p>}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-fg/[0.04] px-3.5 py-2.5 text-[12px]">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">Clock-In/Out Face Token Retention</p>
+                <p className="text-[11px] text-muted">
+                  Attendance face photos expire at the end of each month and are auto-purged by background jobs (enrolled 3D Face IDs stay active).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={dataBusy}
+                onClick={async () => {
+                  setDataBusy(true);
+                  setBackupMsg("");
+                  try {
+                    const res = await query<{ maintenance?: { purgedFaceTokens: number; prunedSessions: number } }>(
+                      "/api/admin/maintenance",
+                      {},
+                    );
+                    const m = res?.maintenance;
+                    setBackupMsg(
+                      m
+                        ? `Cleanup complete: purged ${m.purgedFaceTokens} expired face token(s) and ${m.prunedSessions} expired session(s).`
+                        : "Cleanup completed.",
+                    );
+                  } catch (err) {
+                    setBackupMsg(err instanceof Error ? err.message : "Could not run maintenance sweep");
+                  } finally {
+                    setDataBusy(false);
+                  }
+                }}
+                className="shrink-0 rounded-full bg-hero px-3 py-1.5 text-[11px] font-semibold text-on-hero hover:brightness-110"
+              >
+                Run Cleanup Now
+              </button>
+            </div>
 
             <div className="border-t border-line pt-3">
               <SectionTitle>Starter &amp; Division Cleanup</SectionTitle>

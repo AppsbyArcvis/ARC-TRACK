@@ -12,7 +12,7 @@ import {
 } from "./data";
 import { InstallAppButton } from "./InstallPrompt";
 import { Logo } from "./Logo";
-import { usePhoto } from "./store";
+import { usePhotoState } from "./store";
 import { ThemeToggle } from "./theme";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -441,22 +441,36 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 
 /** Lazily loaded proof photo stored by id on the server / IndexedDB (or inline data URL). */
 export function ProofPhoto({ id, alt, className, label }: { id?: string; alt: string; className?: string; label?: string }) {
-  const src = usePhoto(id);
+  const { src, loading, expired, expiresLabel } = usePhotoState(id);
   return (
     <div className={cx("relative overflow-hidden bg-fg/[0.06]", className)}>
       {src ? (
         <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
-        <div className="absolute inset-0 grid place-items-center text-fg/35">
+        <div className="absolute inset-0 grid place-items-center px-3 text-center text-fg/45">
           <div className="flex flex-col items-center gap-1 text-[10px]">
             <ImageOff size={18} />
-            {id ? "Loading…" : "No photo"}
+            {expired ? (
+              <>
+                <span className="font-semibold text-fg/65">Face Token Expired</span>
+                <span className="text-[9px] text-muted">Auto-purged end of month</span>
+              </>
+            ) : loading ? (
+              "Loading…"
+            ) : (
+              "No photo"
+            )}
           </div>
         </div>
       )}
       {label && (
         <span className="absolute left-2 top-2 rounded-full bg-hero/80 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-on-hero backdrop-blur">
           {label}
+        </span>
+      )}
+      {src && expiresLabel && (
+        <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-medium text-on-hero backdrop-blur">
+          Token · exp {expiresLabel}
         </span>
       )}
     </div>

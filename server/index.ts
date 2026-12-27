@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import zlib from "node:zlib";
 import { handleApiRequest } from "./api.ts";
+import { startBackgroundScheduler } from "./jobs.ts";
 
 const PORT = Number(process.env.PORT || 8443);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -108,5 +109,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
+  startBackgroundScheduler();
   console.log(`ARC-TRACK production server listening on http://${HOST}:${PORT}`);
 });

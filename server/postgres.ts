@@ -17,11 +17,16 @@ import type {
   VisionSiteCheckin,
   VisionSiteNote,
 } from "../shared/model.ts";
+import { isFaceTokenExpired, parseFaceTokenExpiryMs } from "../shared/model.ts";
+import {
+  invalidateCachedPhotos,
+  invalidatePgStateCache,
+  pgStateCache,
+  photoLruCache,
+} from "./cache.ts";
 import {
   downloadPhotoFromSupabase,
-  isSupabaseStorageConfigured,
   isSupabaseStorageRef,
-  uploadPhotoToSupabase,
 } from "./supabaseStorage.ts";
 
 export const PG_PHOTO_SENTINEL = "__PG_PHOTO__";
@@ -282,6 +287,7 @@ async function initPgSchema(pool: pg.Pool) {
       data JSONB NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_at_vision_receipts_site ON at_vision_receipts(site_id);
+    CREATE INDEX IF NOT EXISTS idx_at_vision_receipts_site_date ON at_vision_receipts(site_id, date DESC);
 
     CREATE TABLE IF NOT EXISTS at_sessions (
       id TEXT PRIMARY KEY,
@@ -290,12 +296,20 @@ async function initPgSchema(pool: pg.Pool) {
       expires_at BIGINT NOT NULL,
       data JSONB NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_at_sessions_expires_at ON at_sessions(expires_at);
 
     CREATE TABLE IF NOT EXISTS at_photos (
       id TEXT PRIMARY KEY,
       data TEXT NOT NULL,
+      expires_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE at_photos ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+    CREATE INDEX IF NOT EXISTS idx_at_photos_expires_at ON at_photos(expires_at) WHERE expires_at IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_at_core_requests_status ON at_core_requests(status);
+    CREATE INDEX IF NOT EXISTS idx_at_vision_overtime_status ON at_vision_overtime(status);
+    CREATE INDEX IF NOT EXISTS idx_at_vision_finance_status ON at_vision_finance(status);
+    CREATE INDEX IF NOT EXISTS idx_at_vision_checkins_sup_date ON at_vision_checkins(supervisor_id, date);
 
     ALTER TABLE at_settings ENABLE ROW LEVEL SECURITY;
     ALTER TABLE at_core_workers ENABLE ROW LEVEL SECURITY;
@@ -379,7 +393,9 @@ export async function pgLoadState(includePhotos = false, client?: Queryable): Pr
     q.query("SELECT data FROM at_vision_bom ORDER BY id ASC"),
     q.query("SELECT data FROM at_vision_receipts ORDER BY created_at DESC"),
     q.query("SELECT data FROM at_sessions"),
-    includePhotos ? q.query("SELECT id, data FROM at_photos") : q.query("SELECT id FROM at_photos"),
+    includePhotos
+      ? q.query("SELECT id, data, expires_at FROM at_photos")
+      : q.query("SELECT id, expires_at FROM at_photos"),
   ]);
 
   const meta = settingsRes.rows[0];
@@ -419,6 +435,9 @@ export async function pgLoadState(includePhotos = false, client?: Queryable): Pr
   const storageRefsToHydrate: [string, string][] = [];
   for (const row of photosRes.rows) {
     const id = String(row.id);
+    if (row.expires_at) {
+      next.photoExpiry[id] = new Date(row.expires_at).toISOString();
+    }
     if (!includePhotos) {
       next.photos[id] = PG_PHOTO_SENTINEL;
     } else {
@@ -448,30 +467,90 @@ export async function pgLoadState(includePhotos = false, client?: Queryable): Pr
   return next;
 }
 
+/** Loads read-only PostgreSQL state through the bounded 15s single-flight cache. */
+export async function pgLoadStateCached(): Promise<EngineState> {
+  return pgStateCache.getOrLoad(
+    "pg:state",
+    () => pgLoadState(false),
+    (s) => Math.max(4096, (s.coreWorkers.length + s.visionPeople.length + s.coreAttendance.length + s.visionAttendance.length + s.visionBom.length + s.visionReceipts.length) * 512),
+  );
+}
+
 export async function pgGetAuthorizedPhoto(
   id: string,
   token: string | null,
-): Promise<{ status: number; data?: string; error?: string }> {
+): Promise<{ status: number; data?: string; expiresAt?: string; expired?: boolean; error?: string }> {
   if (!token) return { status: 401, error: "Your session expired. Sign in again." };
-  const state = await pgLoadState(false);
+  const state = await pgLoadStateCached();
   const session = findSession(state, token);
   if (!session) return { status: 401, error: "Your session expired. Sign in again." };
   if (!isPhotoAllowedForSession(state, session, id)) {
     return { status: 403, error: "You do not have access to this verification photo" };
   }
+  if (isFaceTokenExpired(id, state.photoExpiry[id])) {
+    photoLruCache.delete(id);
+    return { status: 410, expired: true, error: "Face verification token expired at end of month" };
+  }
+
+  const cached = photoLruCache.get(id);
+  if (cached) {
+    if (isFaceTokenExpired(id, cached.expiresAt)) {
+      photoLruCache.delete(id);
+      return { status: 410, expired: true, error: "Face verification token expired at end of month" };
+    }
+    return { status: 200, data: cached.data, expiresAt: cached.expiresAt };
+  }
+
   const pool = await getPgPool();
-  const res = await pool.query("SELECT data FROM at_photos WHERE id = $1 LIMIT 1", [id]);
+  const res = await pool.query("SELECT data, expires_at FROM at_photos WHERE id = $1 LIMIT 1", [id]);
   if (res.rows.length === 0) return { status: 404, error: "Photo not found" };
+  const expiresAt = res.rows[0].expires_at ? new Date(res.rows[0].expires_at).toISOString() : state.photoExpiry[id];
+  if (isFaceTokenExpired(id, expiresAt)) {
+    return { status: 410, expired: true, error: "Face verification token expired at end of month" };
+  }
   const raw = String(res.rows[0].data);
   if (isSupabaseStorageRef(raw)) {
     const downloaded = await downloadPhotoFromSupabase(raw);
     if (!downloaded) return { status: 404, error: "Photo not found" };
-    return { status: 200, data: downloaded };
+    photoLruCache.set(id, { data: downloaded, expiresAt }, downloaded.length);
+    return { status: 200, data: downloaded, expiresAt };
   }
-  return { status: 200, data: raw };
+  const inlineData = String(raw);
+  photoLruCache.set(id, { data: inlineData, expiresAt }, inlineData.length);
+  return { status: 200, data: inlineData, expiresAt };
 }
 
-export async function pgPersistState(client: pg.PoolClient, state: EngineState): Promise<{ deletedStorageRefs: string[] }> {
+export type PgStateFingerprints = Record<string, string>;
+
+/** Captures lightweight JSON fingerprints per collection before a mutation so pgPersistState skips untouched tables. */
+export function snapshotPgStateFingerprints(state: EngineState): PgStateFingerprints {
+  return {
+    coreWorkers: JSON.stringify(state.coreWorkers),
+    coreAttendance: JSON.stringify(state.coreAttendance),
+    coreJournals: JSON.stringify(state.coreJournals),
+    coreRequests: JSON.stringify(state.coreRequests),
+    visionPeople: JSON.stringify(state.visionPeople),
+    visionAttendance: JSON.stringify(state.visionAttendance),
+    visionOvertime: JSON.stringify(state.visionOvertime),
+    visionFinance: JSON.stringify(state.visionFinance),
+    visionNotes: JSON.stringify(state.visionNotes),
+    visionCheckins: JSON.stringify(state.visionCheckins),
+    visionReleases: JSON.stringify(state.visionReleases),
+    visionBom: JSON.stringify(state.visionBom),
+    visionReceipts: JSON.stringify(state.visionReceipts),
+    sessions: JSON.stringify(state.sessions),
+    photos: JSON.stringify(Object.keys(state.photos).sort()),
+  };
+}
+
+export async function pgPersistState(
+  client: pg.PoolClient,
+  state: EngineState,
+  before?: PgStateFingerprints,
+): Promise<{ deletedStorageRefs: string[]; pendingPhotoUploads: [string, string][]; removedPhotoIds: string[] }> {
+  const after = before ? snapshotPgStateFingerprints(state) : null;
+  const isDirty = (key: string) => !before || !after || before[key] !== after[key];
+
   await client.query(
     `INSERT INTO at_settings (id, initialized, revision, settings_json, ceo_json, ceo_pin_hash, ceo_salt, updated_at)
      VALUES (1, $1, $2, $3::jsonb, $4::jsonb, $5, $6, NOW())
@@ -501,7 +580,8 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     }
   };
 
-  await pruneMissing("at_core_workers", state.coreWorkers.map((w) => w.id));
+  if (isDirty("coreWorkers")) {
+    await pruneMissing("at_core_workers", state.coreWorkers.map((w) => w.id));
   if (state.coreWorkers.length > 0) {
     await client.query(
       `INSERT INTO at_core_workers (id, employee_no, role, data, updated_at)
@@ -521,6 +601,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("coreAttendance")) {
   await pruneMissing("at_core_attendance", state.coreAttendance.map((a) => a.id));
   if (state.coreAttendance.length > 0) {
     await client.query(
@@ -540,6 +623,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("coreJournals")) {
   await pruneMissing("at_core_journals", state.coreJournals.map((j) => j.id));
   if (state.coreJournals.length > 0) {
     await client.query(
@@ -559,6 +645,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("coreRequests")) {
   await pruneMissing("at_core_requests", state.coreRequests.map((r) => r.id));
   if (state.coreRequests.length > 0) {
     await client.query(
@@ -580,6 +669,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionPeople")) {
   await pruneMissing("at_vision_people", state.visionPeople.map((p) => p.id));
   if (state.visionPeople.length > 0) {
     await client.query(
@@ -602,6 +694,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionAttendance")) {
   await pruneMissing("at_vision_attendance", state.visionAttendance.map((a) => a.id));
   if (state.visionAttendance.length > 0) {
     await client.query(
@@ -621,6 +716,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionOvertime")) {
   await pruneMissing("at_vision_overtime", state.visionOvertime.map((o) => o.id));
   if (state.visionOvertime.length > 0) {
     await client.query(
@@ -642,6 +740,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionFinance")) {
   await pruneMissing("at_vision_finance", state.visionFinance.map((f) => f.id));
   if (state.visionFinance.length > 0) {
     await client.query(
@@ -663,6 +764,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionNotes")) {
   await pruneMissing("at_vision_notes", state.visionNotes.map((n) => n.id));
   if (state.visionNotes.length > 0) {
     await client.query(
@@ -684,6 +788,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionCheckins")) {
   await pruneMissing("at_vision_checkins", state.visionCheckins.map((c) => c.id));
   if (state.visionCheckins.length > 0) {
     await client.query(
@@ -703,6 +810,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionReleases")) {
   await pruneMissing("at_vision_releases", state.visionReleases.map((r) => r.id));
   if (state.visionReleases.length > 0) {
     await client.query(
@@ -720,6 +830,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionBom")) {
   await pruneMissing("at_vision_bom", state.visionBom.map((b) => b.id));
   if (state.visionBom.length > 0) {
     await client.query(
@@ -738,6 +851,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("visionReceipts")) {
   await pruneMissing("at_vision_receipts", state.visionReceipts.map((r) => r.id));
   if (state.visionReceipts.length > 0) {
     await client.query(
@@ -759,6 +875,9 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
+  if (isDirty("sessions")) {
   await pruneMissing("at_sessions", state.sessions.map((s) => s.id));
   if (state.sessions.length > 0) {
     await client.query(
@@ -780,55 +899,86 @@ export async function pgPersistState(client: pg.PoolClient, state: EngineState):
     );
   }
 
+  }
+
   const deletedStorageRefs: string[] = [];
+  const removedPhotoIds: string[] = [];
   const photoIds = Object.keys(state.photos);
   const prunedRes =
     photoIds.length === 0
-      ? await client.query<{ data: string }>("DELETE FROM at_photos RETURNING data")
-      : await client.query<{ data: string }>("DELETE FROM at_photos WHERE NOT (id = ANY($1::text[])) RETURNING data", [photoIds]);
+      ? await client.query<{ id: string; data: string }>("DELETE FROM at_photos RETURNING id, data")
+      : await client.query<{ id: string; data: string }>("DELETE FROM at_photos WHERE NOT (id = ANY($1::text[])) RETURNING id, data", [photoIds]);
   for (const row of prunedRes.rows) {
+    removedPhotoIds.push(String(row.id));
     if (isSupabaseStorageRef(row.data)) deletedStorageRefs.push(String(row.data));
   }
 
   const newPhotos = Object.entries(state.photos).filter(([, data]) => Boolean(data && data !== PG_PHOTO_SENTINEL));
-  const resolvedPhotos: [string, string][] = [];
-  if (isSupabaseStorageConfigured()) {
-    for (let i = 0; i < newPhotos.length; i += 5) {
-      const batch = newPhotos.slice(i, i + 5);
-      const uploaded = await Promise.all(
-        batch.map(async ([id, data]): Promise<[string, string]> => {
-          if (isSupabaseStorageRef(data)) return [id, data];
-          try {
-            const ref = await uploadPhotoToSupabase(id, data);
-            state.photos[id] = ref;
-            return [id, ref];
-          } catch (err) {
-            console.warn(
-              `[ARC-TRACK] Supabase Storage upload failed for ${id}, keeping inline fallback:`,
-              err instanceof Error ? err.message : String(err),
-            );
-            return [id, data];
-          }
-        }),
-      );
-      resolvedPhotos.push(...uploaded);
-    }
-  } else {
-    resolvedPhotos.push(...newPhotos);
-  }
+  const pendingPhotoUploads: [string, string][] = [];
 
-  for (let i = 0; i < resolvedPhotos.length; i += 10) {
-    const chunk = resolvedPhotos.slice(i, i + 10);
+  for (let i = 0; i < newPhotos.length; i += 10) {
+    const chunk = newPhotos.slice(i, i + 10);
     await client.query(
-      `INSERT INTO at_photos (id, data)
-       SELECT u.id, u.data
-       FROM UNNEST($1::text[], $2::text[]) AS u(id, data)
+      `INSERT INTO at_photos (id, data, expires_at)
+       SELECT u.id, u.data, u.expires_at::timestamptz
+       FROM UNNEST($1::text[], $2::text[], $3::text[]) AS u(id, data, expires_at)
        ON CONFLICT (id) DO NOTHING`,
-      [chunk.map(([id]) => id), chunk.map(([, data]) => data)],
+      [
+        chunk.map(([id]) => id),
+        chunk.map(([, data]) => data),
+        chunk.map(([id]) => {
+          if (state.photoExpiry[id]) return state.photoExpiry[id];
+          const parsedMs = parseFaceTokenExpiryMs(id);
+          return parsedMs ? new Date(parsedMs).toISOString() : null;
+        }),
+      ],
     );
+    for (const [id, data] of chunk) {
+      if (!isSupabaseStorageRef(data)) pendingPhotoUploads.push([id, data]);
+    }
   }
 
-  return { deletedStorageRefs };
+  return { deletedStorageRefs, pendingPhotoUploads, removedPhotoIds };
+}
+
+/** Updates a photo's stored payload to its Supabase Storage reference after async upload completes. */
+export async function pgUpdatePhotoStorageRef(id: string, ref: string): Promise<void> {
+  const pool = await getPgPool();
+  await pool.query("UPDATE at_photos SET data = $2 WHERE id = $1", [id, ref]);
+}
+
+/** Purges expired end-of-month face verification tokens and expired sessions from PostgreSQL. */
+export async function pgPurgeExpiredData(nowMs = Date.now()): Promise<{
+  purgedFaceTokens: number;
+  prunedSessions: number;
+  deletedStorageRefs: string[];
+}> {
+  const pool = await getPgPool();
+  const nowIso = new Date(nowMs).toISOString();
+  const [photoRes, sessRes] = await Promise.all([
+    pool.query<{ id: string; data: string }>(
+      "DELETE FROM at_photos WHERE expires_at IS NOT NULL AND expires_at <= $1::timestamptz RETURNING id, data",
+      [nowIso],
+    ),
+    pool.query("DELETE FROM at_sessions WHERE expires_at <= $1", [nowMs]),
+  ]);
+
+  const purgedIds: string[] = [];
+  const deletedStorageRefs: string[] = [];
+  for (const row of photoRes.rows) {
+    purgedIds.push(String(row.id));
+    if (isSupabaseStorageRef(row.data)) deletedStorageRefs.push(String(row.data));
+  }
+  const prunedSessions = sessRes.rowCount ?? 0;
+  if (purgedIds.length > 0 || prunedSessions > 0) {
+    invalidatePgStateCache();
+    invalidateCachedPhotos(purgedIds);
+  }
+  return {
+    purgedFaceTokens: purgedIds.length,
+    prunedSessions,
+    deletedStorageRefs,
+  };
 }
 
 /** Runs a PostgreSQL read-modify-write cycle serialized under a transaction-scoped advisory lock. */

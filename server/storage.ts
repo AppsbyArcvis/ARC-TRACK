@@ -1,13 +1,37 @@
 import { findSession, handleEngine, isPhotoAllowedForSession } from "../shared/engine.ts";
 import type { EngineCrypto, EngineKind, EngineRequest, EngineResponse } from "../shared/engine.ts";
-import { cloneSqliteStateForMutation, commitSqliteState, getSqlitePhoto, getSqliteState } from "./db.ts";
+import { isFaceTokenExpired } from "../shared/model.ts";
+import {
+  invalidateCachedPhotos,
+  invalidatePgStateCache,
+  photoLruCache,
+} from "./cache.ts";
+import {
+  cloneSqliteStateForMutation,
+  commitSqliteState,
+  getSqlitePhoto,
+  getSqliteState,
+  purgeSqliteExpiredData,
+  updateSqlitePhotoData,
+} from "./db.ts";
+import {
+  enqueueBackgroundJob,
+  recordDeletedStorageObjects,
+  recordOffloadedPhoto,
+  registerMaintenanceHandler,
+  type MaintenanceSummary,
+} from "./jobs.ts";
 import {
   isPostgresConfigured,
   isSupabaseDatabase,
   pgGetAuthorizedPhoto,
   pgLoadState,
+  pgLoadStateCached,
   pgPersistState,
+  pgPurgeExpiredData,
   pgRunTransaction,
+  pgUpdatePhotoStorageRef,
+  snapshotPgStateFingerprints,
 } from "./postgres.ts";
 import {
   deletePhotosFromSupabase,
@@ -35,7 +59,57 @@ export function activePhotoStorage(): PhotoStorageKind {
   return isSupabaseStorageConfigured() ? "supabase-storage" : "database";
 }
 
-/** Executes an API request safely against PostgreSQL (advisory-locked transaction) or SQLite (serialized queue + clone). */
+function schedulePhotoOffloads(
+  photos: [string, string][],
+  onUploaded: (id: string, ref: string) => Promise<void> | void,
+): void {
+  if (!isSupabaseStorageConfigured() || photos.length === 0) return;
+  for (const [id, dataUrl] of photos) {
+    if (!dataUrl || isSupabaseStorageRef(dataUrl)) continue;
+    enqueueBackgroundJob("photo-offload", id, async () => {
+      const ref = await uploadPhotoToSupabase(id, dataUrl);
+      await onUploaded(id, ref);
+      recordOffloadedPhoto();
+    });
+  }
+}
+
+function schedulePhotoDeletes(refs: string[]): void {
+  if (refs.length === 0) return;
+  enqueueBackgroundJob("photo-delete", `${refs.length} objects`, async () => {
+    await deletePhotosFromSupabase(refs);
+    recordDeletedStorageObjects(refs.length);
+  });
+}
+
+registerMaintenanceHandler(async (): Promise<MaintenanceSummary> => {
+  const ranAt = new Date().toISOString();
+  if (isPostgresConfigured()) {
+    const res = await pgPurgeExpiredData(Date.now());
+    if (res.deletedStorageRefs.length > 0) {
+      schedulePhotoDeletes(res.deletedStorageRefs);
+    }
+    return {
+      purgedFaceTokens: res.purgedFaceTokens,
+      prunedSessions: res.prunedSessions,
+      deletedStorageObjects: res.deletedStorageRefs.length,
+      ranAt,
+    };
+  }
+  const res = purgeSqliteExpiredData(Date.now());
+  invalidateCachedPhotos(res.purgedIds);
+  if (res.deletedStorageRefs.length > 0) {
+    schedulePhotoDeletes(res.deletedStorageRefs);
+  }
+  return {
+    purgedFaceTokens: res.purgedFaceTokens,
+    prunedSessions: res.prunedSessions,
+    deletedStorageObjects: res.deletedStorageRefs.length,
+    ranAt,
+  };
+});
+
+/** Executes an API request safely against PostgreSQL (cached reads + diff-only transactions) or SQLite. */
 export async function executeEngineRequest(
   req: EngineRequest,
   crypto: EngineCrypto,
@@ -43,21 +117,32 @@ export async function executeEngineRequest(
 ): Promise<EngineResponse> {
   if (isPostgresConfigured()) {
     if (opts.readOnly) {
-      const state = await pgLoadState(opts.includePhotos);
+      const state = opts.includePhotos ? await pgLoadState(true) : await pgLoadStateCached();
       return handleEngine(state, req, crypto, "postgres");
     }
-    const { res, deletedStorageRefs } = await pgRunTransaction(async (client) => {
+    const { res, deletedStorageRefs, pendingPhotoUploads, removedPhotoIds } = await pgRunTransaction(async (client) => {
       const state = await pgLoadState(false, client);
+      const before = snapshotPgStateFingerprints(state);
       const out = await handleEngine(state, req, crypto, "postgres");
       let pruned: string[] = [];
+      let uploads: [string, string][] = [];
+      let removed: string[] = [];
       if (out.mutated) {
-        const persisted = await pgPersistState(client, state);
+        const persisted = await pgPersistState(client, state, before);
         pruned = persisted.deletedStorageRefs;
+        uploads = persisted.pendingPhotoUploads;
+        removed = persisted.removedPhotoIds;
       }
-      return { res: out, deletedStorageRefs: pruned };
+      return { res: out, deletedStorageRefs: pruned, pendingPhotoUploads: uploads, removedPhotoIds: removed };
     });
-    if (deletedStorageRefs.length > 0) {
-      await deletePhotosFromSupabase(deletedStorageRefs);
+
+    if (res.mutated) {
+      invalidatePgStateCache();
+      if (removedPhotoIds.length > 0) invalidateCachedPhotos(removedPhotoIds);
+      if (deletedStorageRefs.length > 0) schedulePhotoDeletes(deletedStorageRefs);
+      if (pendingPhotoUploads.length > 0) {
+        schedulePhotoOffloads(pendingPhotoUploads, (id, ref) => pgUpdatePhotoStorageRef(id, ref));
+      }
     }
     return res;
   }
@@ -87,47 +172,47 @@ export async function executeEngineRequest(
     return handleEngine(state, req, crypto, "sqlite");
   }
 
-  const run = async (): Promise<{ res: EngineResponse; deletedStorageRefs: string[] }> => {
+  const run = async (): Promise<{
+    res: EngineResponse;
+    deletedStorageRefs: string[];
+    newPhotos: [string, string][];
+    removedPhotoIds: string[];
+  }> => {
     const draft = cloneSqliteStateForMutation();
     const res = await handleEngine(draft, req, crypto, "sqlite");
     let deletedStorageRefs: string[] = [];
+    let newPhotos: [string, string][] = [];
+    let removedPhotoIds: string[] = [];
     if (res.mutated) {
-      if (isSupabaseStorageConfigured()) {
-        const toUpload = Object.entries(draft.photos).filter(([, data]) => Boolean(data && !isSupabaseStorageRef(data)));
-        for (let i = 0; i < toUpload.length; i += 5) {
-          const batch = toUpload.slice(i, i + 5);
-          await Promise.all(
-            batch.map(async ([id, data]) => {
-              try {
-                draft.photos[id] = await uploadPhotoToSupabase(id, data);
-              } catch (err) {
-                console.warn(
-                  `[ARC-TRACK] Supabase Storage upload failed for ${id}, keeping inline fallback:`,
-                  err instanceof Error ? err.message : String(err),
-                );
-              }
-            }),
-          );
-        }
-      }
       const committed = commitSqliteState(draft);
       deletedStorageRefs = committed.deletedStorageRefs;
+      newPhotos = committed.newPhotos;
+      removedPhotoIds = committed.removedPhotoIds;
     }
-    return { res, deletedStorageRefs };
+    return { res, deletedStorageRefs, newPhotos, removedPhotoIds };
   };
   const next = sqliteWriteQueue.then(run, run);
   sqliteWriteQueue = next.catch(() => {});
-  const { res, deletedStorageRefs } = await next;
-  if (deletedStorageRefs.length > 0) {
-    await deletePhotosFromSupabase(deletedStorageRefs);
+  const { res, deletedStorageRefs, newPhotos, removedPhotoIds } = await next;
+  if (removedPhotoIds.length > 0) invalidateCachedPhotos(removedPhotoIds);
+  if (deletedStorageRefs.length > 0) schedulePhotoDeletes(deletedStorageRefs);
+  if (newPhotos.length > 0) {
+    schedulePhotoOffloads(newPhotos, (id, ref) => updateSqlitePhotoData(id, ref));
   }
   return res;
+}
+
+export async function isCeoSessionToken(token: string | null): Promise<boolean> {
+  if (!token) return false;
+  const state = isPostgresConfigured() ? await pgLoadStateCached() : getSqliteState();
+  const session = findSession(state, token);
+  return session?.kind === "ceo";
 }
 
 export async function loadAuthorizedPhoto(
   id: string,
   token: string | null,
-): Promise<{ status: number; data?: string; error?: string }> {
+): Promise<{ status: number; data?: string; expiresAt?: string; expired?: boolean; error?: string }> {
   if (isPostgresConfigured()) {
     return pgGetAuthorizedPhoto(id, token);
   }
@@ -138,12 +223,32 @@ export async function loadAuthorizedPhoto(
   if (!isPhotoAllowedForSession(s, session, id)) {
     return { status: 403, error: "You do not have access to this verification photo" };
   }
-  const data = getSqlitePhoto(id);
-  if (!data) return { status: 404, error: "Photo not found" };
-  if (isSupabaseStorageRef(data)) {
-    const downloaded = await downloadPhotoFromSupabase(data);
-    if (!downloaded) return { status: 404, error: "Photo not found" };
-    return { status: 200, data: downloaded };
+  if (isFaceTokenExpired(id, s.photoExpiry[id])) {
+    photoLruCache.delete(id);
+    return { status: 410, expired: true, error: "Face verification token expired at end of month" };
   }
-  return { status: 200, data };
+
+  const cached = photoLruCache.get(id);
+  if (cached) {
+    if (isFaceTokenExpired(id, cached.expiresAt)) {
+      photoLruCache.delete(id);
+      return { status: 410, expired: true, error: "Face verification token expired at end of month" };
+    }
+    return { status: 200, data: cached.data, expiresAt: cached.expiresAt };
+  }
+
+  const row = getSqlitePhoto(id);
+  if (!row) return { status: 404, error: "Photo not found" };
+  if (isFaceTokenExpired(id, row.expiresAt)) {
+    return { status: 410, expired: true, error: "Face verification token expired at end of month" };
+  }
+  if (isSupabaseStorageRef(row.data)) {
+    const downloaded = await downloadPhotoFromSupabase(row.data);
+    if (!downloaded) return { status: 404, error: "Photo not found" };
+    photoLruCache.set(id, { data: downloaded, expiresAt: row.expiresAt }, downloaded.length);
+    return { status: 200, data: downloaded, expiresAt: row.expiresAt };
+  }
+  const inlineData = String(row.data);
+  photoLruCache.set(id, { data: inlineData, expiresAt: row.expiresAt }, inlineData.length);
+  return { status: 200, data: inlineData, expiresAt: row.expiresAt };
 }

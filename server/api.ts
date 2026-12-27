@@ -5,8 +5,17 @@ import zlib from "node:zlib";
 import { HttpError } from "../shared/engine.ts";
 import type { EngineCrypto } from "../shared/engine.ts";
 import { generateBadgeSecret, generateSessionToken, hashSecret, verifySecret } from "./auth.ts";
+import { getCacheStats } from "./cache.ts";
 import { generateAppIconPng } from "./icons.ts";
-import { activeDbProvider, activeEngineName, activePhotoStorage, executeEngineRequest, loadAuthorizedPhoto } from "./storage.ts";
+import { getJobStats, runMaintenanceSweepNow } from "./jobs.ts";
+import {
+  activeDbProvider,
+  activeEngineName,
+  activePhotoStorage,
+  executeEngineRequest,
+  isCeoSessionToken,
+  loadAuthorizedPhoto,
+} from "./storage.ts";
 
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
 const MIN_COMPRESS_BYTES = 1024;
@@ -186,19 +195,51 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         engine,
         provider: activeDbProvider(),
         photoStorage: activePhotoStorage(),
+        cache: getCacheStats(),
+        jobs: getJobStats(),
       });
       return true;
     }
 
     const token = bearer(req);
-    const photoMatch = /^\/api\/photos\/([\w-]+)$/.exec(pathname);
-    if (method === "GET" && photoMatch) {
-      const photoRes = await loadAuthorizedPhoto(photoMatch[1], token);
-      if (photoRes.status !== 200) {
-        sendJson(req, res, photoRes.status, { error: photoRes.error || "Photo error" });
+    if (method === "POST" && pathname === "/api/admin/maintenance") {
+      if (!(await isCeoSessionToken(token))) {
+        sendJson(req, res, 403, { error: "Administrator access required" });
         return true;
       }
-      sendJson(req, res, 200, { data: photoRes.data });
+      const summary = await runMaintenanceSweepNow();
+      sendJson(req, res, 200, { ok: true, maintenance: summary, cache: getCacheStats(), jobs: getJobStats() });
+      return true;
+    }
+
+    const photoMatch = /^\/api\/photos\/([\w-]+)$/.exec(pathname);
+    if (method === "GET" && photoMatch) {
+      const photoId = photoMatch[1];
+      const photoRes = await loadAuthorizedPhoto(photoId, token);
+      if (photoRes.status !== 200) {
+        sendJson(req, res, photoRes.status, {
+          error: photoRes.error || "Photo error",
+          ...(photoRes.expired ? { expired: true } : {}),
+        });
+        return true;
+      }
+      const etag = `W/"photo-${photoId}-${photoRes.data?.length ?? 0}"`;
+      if (req.headers["if-none-match"] === etag) {
+        res.writeHead(304, { ETag: etag, "Cache-Control": "private, max-age=3600" });
+        res.end();
+        return true;
+      }
+      const payload = Buffer.from(
+        JSON.stringify({ data: photoRes.data, ...(photoRes.expiresAt ? { expiresAt: photoRes.expiresAt } : {}) }),
+        "utf-8",
+      );
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "private, max-age=3600",
+        ETag: etag,
+        "Content-Length": payload.length,
+      });
+      res.end(payload);
       return true;
     }
 

@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS at_vision_receipts (
   data JSONB NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_at_vision_receipts_site ON at_vision_receipts(site_id);
+CREATE INDEX IF NOT EXISTS idx_at_vision_receipts_site_date ON at_vision_receipts(site_id, date DESC);
 
 CREATE TABLE IF NOT EXISTS at_sessions (
   id TEXT PRIMARY KEY,
@@ -131,12 +132,20 @@ CREATE TABLE IF NOT EXISTS at_sessions (
   expires_at BIGINT NOT NULL,
   data JSONB NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_at_sessions_expires_at ON at_sessions(expires_at);
 
 CREATE TABLE IF NOT EXISTS at_photos (
   id TEXT PRIMARY KEY,
   data TEXT NOT NULL,
+  expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE at_photos ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_at_photos_expires_at ON at_photos(expires_at) WHERE expires_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_at_core_requests_status ON at_core_requests(status);
+CREATE INDEX IF NOT EXISTS idx_at_vision_overtime_status ON at_vision_overtime(status);
+CREATE INDEX IF NOT EXISTS idx_at_vision_finance_status ON at_vision_finance(status);
+CREATE INDEX IF NOT EXISTS idx_at_vision_checkins_sup_date ON at_vision_checkins(supervisor_id, date);
 
 -- 2. Lock down PostgREST access (backend connects via privileged postgres role)
 ALTER TABLE at_settings ENABLE ROW LEVEL SECURITY;

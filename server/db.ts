@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { COLLECTIONS, emptyState } from "../shared/engine.ts";
 import type { EngineState } from "../shared/engine.ts";
+import { isFaceTokenExpired } from "../shared/model.ts";
 import { isSupabaseStorageRef } from "./supabaseStorage.ts";
 
 /**
@@ -53,6 +54,9 @@ function open(): DatabaseSync {
   fs.mkdirSync(dataDir, { recursive: true });
   db = new DatabaseSync(path.join(dataDir, "arc-track.db"));
   db.exec("PRAGMA journal_mode = WAL;");
+  db.exec("PRAGMA synchronous = NORMAL;");
+  db.exec("PRAGMA temp_store = MEMORY;");
+  db.exec("PRAGMA cache_size = -8000;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS records (
@@ -66,9 +70,16 @@ function open(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS photos (
       id TEXT PRIMARY KEY,
       data TEXT NOT NULL,
+      expires_at TEXT,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `);
+  try {
+    db.exec("ALTER TABLE photos ADD COLUMN expires_at TEXT;");
+  } catch {
+    // column already exists
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_photos_expires_at ON photos(expires_at);");
   return db;
 }
 
@@ -110,9 +121,14 @@ export function getSqliteState(): EngineState {
   }
   next.visionNotes.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  const photos = conn.prepare("SELECT id, data FROM photos").all() as { id: string; data: string }[];
+  const photos = conn.prepare("SELECT id, data, expires_at FROM photos").all() as {
+    id: string;
+    data: string;
+    expires_at?: string | null;
+  }[];
   for (const p of photos) {
     next.photos[p.id] = p.data;
+    if (p.expires_at) next.photoExpiry[p.id] = p.expires_at;
     savedPhotos.add(p.id);
   }
   state = next;
@@ -143,21 +159,92 @@ export function cloneSqliteStateForMutation(): EngineState {
     visionReceipts: structuredClone(s.visionReceipts),
     sessions: structuredClone(s.sessions),
     photos: { ...s.photos },
+    photoExpiry: { ...s.photoExpiry },
   };
 }
 
-export function getSqlitePhoto(id: string): string | null {
+export function getSqlitePhoto(id: string): { data: string; expiresAt?: string } | null {
   const s = getSqliteState();
-  if (s.photos[id]) return s.photos[id];
+  if (s.photos[id]) return { data: s.photos[id], expiresAt: s.photoExpiry[id] };
   const conn = open();
-  const row = conn.prepare("SELECT data FROM photos WHERE id = ?").get(id) as { data: string } | undefined;
-  return row?.data ?? null;
+  const row = conn.prepare("SELECT data, expires_at FROM photos WHERE id = ?").get(id) as
+    | { data: string; expires_at?: string | null }
+    | undefined;
+  return row?.data ? { data: row.data, expiresAt: row.expires_at ?? undefined } : null;
+}
+
+/** Updates a stored SQLite photo payload in-place (used by async Supabase Storage offload). */
+export function updateSqlitePhotoData(id: string, ref: string): void {
+  const conn = open();
+  conn.prepare("UPDATE photos SET data = ? WHERE id = ?").run(ref, id);
+  if (state && id in state.photos) {
+    state.photos[id] = ref;
+  }
+}
+
+/** Purges expired end-of-month face tokens and expired sessions from SQLite. */
+export function purgeSqliteExpiredData(nowMs = Date.now()): {
+  purgedFaceTokens: number;
+  prunedSessions: number;
+  deletedStorageRefs: string[];
+  purgedIds: string[];
+} {
+  const s = getSqliteState();
+  const conn = open();
+  const deletedStorageRefs: string[] = [];
+  const purgedIds: string[] = [];
+  let prunedSessions = 0;
+
+  conn.exec("BEGIN;");
+  try {
+    const delPhoto = conn.prepare("DELETE FROM photos WHERE id = ?");
+    for (const [id, data] of Object.entries(s.photos)) {
+      if (isFaceTokenExpired(id, s.photoExpiry[id], nowMs)) {
+        if (isSupabaseStorageRef(data)) deletedStorageRefs.push(data);
+        delPhoto.run(id);
+        delete s.photos[id];
+        delete s.photoExpiry[id];
+        savedPhotos.delete(id);
+        purgedIds.push(id);
+      }
+    }
+
+    const delRec = conn.prepare("DELETE FROM records WHERE collection = 'sessions' AND id = ?");
+    const activeSessions = [];
+    for (const sess of s.sessions) {
+      if (sess.expiresAt <= nowMs) {
+        delRec.run(sess.id);
+        savedRows.delete(`sessions\u0000${sess.id}`);
+        prunedSessions++;
+      } else {
+        activeSessions.push(sess);
+      }
+    }
+    s.sessions = activeSessions;
+    conn.exec("COMMIT;");
+  } catch (err) {
+    conn.exec("ROLLBACK;");
+    throw err;
+  }
+
+  return {
+    purgedFaceTokens: purgedIds.length,
+    prunedSessions,
+    deletedStorageRefs,
+    purgedIds,
+  };
 }
 
 /** Atomically persists and promotes a mutated state to the SQLite singleton. */
-export function commitSqliteState(s: EngineState): { deletedStorageRefs: string[] } {
+export function commitSqliteState(s: EngineState): {
+  deletedStorageRefs: string[];
+  newPhotos: [string, string][];
+  removedPhotoIds: string[];
+} {
   const conn = open();
   const deletedStorageRefs: string[] = [];
+  const newPhotos: [string, string][] = [];
+  const removedPhotoIds: string[] = [];
   conn.exec("BEGIN;");
   try {
     const meta = metaJson(s);
@@ -189,11 +276,12 @@ export function commitSqliteState(s: EngineState): { deletedStorageRefs: string[
       remove.run(c, id);
       savedRows.delete(key);
     }
-    const addPhoto = conn.prepare("INSERT OR IGNORE INTO photos (id, data) VALUES (?, ?)");
+    const addPhoto = conn.prepare("INSERT OR IGNORE INTO photos (id, data, expires_at) VALUES (?, ?, ?)");
     for (const [id, data] of Object.entries(s.photos)) {
       if (savedPhotos.has(id)) continue;
-      addPhoto.run(id, data);
+      addPhoto.run(id, data, s.photoExpiry[id] ?? null);
       savedPhotos.add(id);
+      if (data && !isSupabaseStorageRef(data)) newPhotos.push([id, data]);
     }
     const getPhotoData = conn.prepare("SELECT data FROM photos WHERE id = ?");
     const delPhoto = conn.prepare("DELETE FROM photos WHERE id = ?");
@@ -205,10 +293,11 @@ export function commitSqliteState(s: EngineState): { deletedStorageRefs: string[
       }
       delPhoto.run(id);
       savedPhotos.delete(id);
+      removedPhotoIds.push(id);
     }
     conn.exec("COMMIT;");
     state = s;
-    return { deletedStorageRefs };
+    return { deletedStorageRefs, newPhotos, removedPhotoIds };
   } catch (err) {
     conn.exec("ROLLBACK;");
     throw err;

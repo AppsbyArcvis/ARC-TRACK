@@ -6,14 +6,17 @@
 import {
   CASH_ADVANCE_AMOUNTS,
   DEFAULT_SETTINGS,
+  FACE_TOKEN_PREFIX,
   LOAN_AMOUNTS,
   addDays,
   ceoAsCoreWorker,
   computePayroll,
   coreStatusFor,
+  endOfMonthExpiryIso,
   fmtDate,
   hasEnrolledBiometrics,
   isCashAdvanceWindowOpen,
+  isFaceTokenExpired,
   isWeekday,
   loanBalance,
   matchReceiptItemToBom,
@@ -90,6 +93,7 @@ export interface EngineState {
   visionReceipts: VisionReceipt[];
   sessions: StoredSession[];
   photos: Record<string, string>;
+  photoExpiry: Record<string, string>;
 }
 
 export const COLLECTIONS = [
@@ -134,6 +138,7 @@ export function emptyState(): EngineState {
     visionReceipts: [],
     sessions: [],
     photos: {},
+    photoExpiry: {},
   };
 }
 
@@ -228,16 +233,45 @@ export function publicVisionPerson(p: StoredVisionPerson): VisionPerson {
   return { ...rest, hasPasscode: Boolean(passHash) };
 }
 
-export function putPhoto(state: EngineState, dataUrl: unknown): string | undefined {
+export function putPhoto(
+  state: EngineState,
+  dataUrl: unknown,
+  opts?: { kind?: "face-token" | "photo"; date?: string },
+): string | undefined {
   if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) return undefined;
   if (dataUrl.length > MAX_PHOTO_CHARS) throw new HttpError(413, "Photo is too large");
+  if (opts?.kind === "face-token") {
+    const expIso = endOfMonthExpiryIso(opts.date);
+    const ym = expIso.slice(0, 7).replace("-", "");
+    const id = `${FACE_TOKEN_PREFIX}${ym}-${uid()}${uid()}`;
+    state.photos[id] = dataUrl;
+    state.photoExpiry[id] = expIso;
+    return id;
+  }
   const id = `ph-${uid()}${uid()}`;
   state.photos[id] = dataUrl;
   return id;
 }
 
 function removePhotos(state: EngineState, ids: (string | undefined)[]) {
-  for (const id of ids) if (id) delete state.photos[id];
+  for (const id of ids) {
+    if (!id) continue;
+    delete state.photos[id];
+    delete state.photoExpiry[id];
+  }
+}
+
+/** Removes expired end-of-month face verification tokens from state and returns purged token IDs. */
+export function purgeExpiredFaceTokensInState(state: EngineState, nowMs = Date.now()): string[] {
+  const purged: string[] = [];
+  for (const id of Object.keys(state.photos)) {
+    if (isFaceTokenExpired(id, state.photoExpiry[id], nowMs)) {
+      delete state.photos[id];
+      delete state.photoExpiry[id];
+      purged.push(id);
+    }
+  }
+  return purged;
 }
 
 function newSession(state: EngineState, kind: SessionKind, personId: string, crypto: EngineCrypto): StoredSession {
@@ -579,9 +613,14 @@ export async function handleEngine(
     if (!isPhotoAllowedForSession(state, s, pid)) {
       throw new HttpError(403, "You do not have access to this verification photo");
     }
+    if (isFaceTokenExpired(pid, state.photoExpiry[pid])) {
+      delete state.photos[pid];
+      delete state.photoExpiry[pid];
+      return { status: 410, body: { error: "Face verification token expired at end of month", expired: true }, mutated: false };
+    }
     const data = state.photos[pid];
     if (!data) throw new HttpError(404, "Photo not found");
-    return { status: 200, body: { data }, mutated: false };
+    return { status: 200, body: { data, expiresAt: state.photoExpiry[pid] }, mutated: false };
   }
 
   /* ---------- Vault export / restore (ARC-TRACK + Legacy ARC-CORE / ARC-VISION) ---------- */
@@ -1090,7 +1129,7 @@ export async function handleEngine(
     const canEnroll = isCeoTarget && (session?.kind === "ceo" || pinOk);
     const bio = verifyPersonBiometrics(state, targetObj, body, { allowInitialEnroll: canEnroll });
 
-    const facePhotoId = putPhoto(state, body.facePhoto);
+    const facePhotoId = putPhoto(state, body.facePhoto, { kind: "face-token", date });
     const sitePhotoId = putPhoto(state, body.sitePhoto);
     const timeIn = num(body.time);
     const status = coreStatusFor(targetView, timeIn, state.settings.graceMinutes);
@@ -1454,7 +1493,7 @@ export async function handleEngine(
       label: "Executive",
     });
     const sitePhotoId = putPhoto(state, body.sitePhoto)!;
-    const facePhotoId = putPhoto(state, body.facePhoto);
+    const facePhotoId = putPhoto(state, body.facePhoto, { kind: "face-token", date: body.date });
     const time = num(body.time);
     state.visionCheckins.push({
       id: `ci-${uid()}`,
@@ -1516,7 +1555,7 @@ export async function handleEngine(
       status: visionStatusFor(w, time, state.settings.graceMinutes),
       recordedBy: session!.personId,
       siteName: sup?.siteName,
-      inPhotoId: putPhoto(state, body.facePhoto),
+      inPhotoId: putPhoto(state, body.facePhoto, { kind: "face-token", date }),
       inScore: body.faceScore != null ? num(body.faceScore) : undefined,
       captureMode: body.captureMode === "fallback" ? "fallback" : "live",
       livenessVerified: bio.livenessVerified,
@@ -1532,7 +1571,7 @@ export async function handleEngine(
     if (a.timeOut != null) throw new HttpError(409, `${w.name} already clocked out today`);
     const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive" });
     a.timeOut = Math.max(a.timeIn, num(body.time));
-    a.outPhotoId = putPhoto(state, body.facePhoto);
+    a.outPhotoId = putPhoto(state, body.facePhoto, { kind: "face-token", date });
     a.outScore = body.faceScore != null ? num(body.faceScore) : undefined;
     if (bio.livenessVerified) a.livenessVerified = true;
     return ok();
@@ -1596,7 +1635,7 @@ export async function handleEngine(
       const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive" });
       ot.startedAt = num(body.time);
       ot.beforePhotoId = putPhoto(state, body.beforePhoto);
-      ot.startFaceId = putPhoto(state, body.facePhoto);
+      ot.startFaceId = putPhoto(state, body.facePhoto, { kind: "face-token", date: ot.date });
       ot.startScore = body.faceScore != null ? num(body.faceScore) : undefined;
       ot.livenessVerified = bio.livenessVerified;
       return ok();
@@ -1606,13 +1645,13 @@ export async function handleEngine(
       if (ot.startedAt == null) throw new HttpError(409, "Overtime has not started yet");
       if (ot.endedAt != null) throw new HttpError(409, "Overtime already ended");
       if (typeof body.afterPhoto !== "string" || !body.afterPhoto.startsWith("data:image/")) {
-        throw new HttpError(400, "Upload an after-overtime photo");
+        throw new HttpError(400, "Upload a after-overtime photo".replace("a after", "an after"));
       }
       const bio = verifyPersonBiometrics(state, w, body, { label: "Supervisor or executive" });
       const t = num(body.time);
       ot.endedAt = t < ot.startedAt ? t + 1440 : t;
       ot.afterPhotoId = putPhoto(state, body.afterPhoto);
-      ot.endFaceId = putPhoto(state, body.facePhoto);
+      ot.endFaceId = putPhoto(state, body.facePhoto, { kind: "face-token", date: ot.date });
       ot.endScore = body.faceScore != null ? num(body.faceScore) : undefined;
       if (bio.livenessVerified) ot.livenessVerified = true;
       return ok();

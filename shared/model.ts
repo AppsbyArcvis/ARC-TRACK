@@ -1093,3 +1093,65 @@ export function fmtMoney(n: number, currency = "₱", decimals = 2) {
   return `${sign}${currency}${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }
 export const fmtK = (n: number) => (n % 1000 === 0 ? `${n / 1000}k` : `${(n / 1000).toFixed(1)}k`);
+
+/* ---------- Expiring Clock-In/Out Face Proof Tokens (End-of-Month TTL) ---------- */
+
+export const FACE_TOKEN_PREFIX = "ftok-";
+
+export function isFaceTokenId(id: string | undefined | null): id is string {
+  return typeof id === "string" && id.startsWith(FACE_TOKEN_PREFIX);
+}
+
+/**
+ * Computes the end-of-month ISO timestamp (23:59:59.999+08:00 on the last day of the month)
+ * for a given YYYY-MM-DD date key (or current date when omitted).
+ */
+export function endOfMonthExpiryIso(dateStr?: string): string {
+  let year: number;
+  let month: number; // 1..12
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m] = dateStr.split("-").map(Number);
+    year = y;
+    month = m;
+  } else {
+    const now = new Date();
+    year = now.getFullYear();
+    month = now.getMonth() + 1;
+  }
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${pad(month)}-${pad(lastDay)}T23:59:59.999+08:00`;
+}
+
+/** Extracts the month key (YYYYMM) from a face token ID like `ftok-202612-abc123`. */
+export function parseFaceTokenExpiryMs(id: string, explicitExpiresAt?: string | null): number | null {
+  if (explicitExpiresAt) {
+    const ms = Date.parse(explicitExpiresAt);
+    if (Number.isFinite(ms)) return ms;
+  }
+  const m = /^ftok-(\d{4})(\d{2})-/.exec(id);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return null;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Date.parse(`${year}-${pad(month)}-${pad(lastDay)}T23:59:59.999+08:00`);
+}
+
+export function isFaceTokenExpired(id: string | undefined | null, explicitExpiresAt?: string | null, nowMs = Date.now()): boolean {
+  if (!id) return false;
+  const expMs = parseFaceTokenExpiryMs(id, explicitExpiresAt);
+  if (expMs == null) return false;
+  return nowMs > expMs;
+}
+
+export function formatFaceTokenExpiry(id: string | undefined | null): string | null {
+  if (!id) return null;
+  const m = /^ftok-(\d{4})(\d{2})-/.exec(id);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return null;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mon = MONTHS_ASCII[month - 1] ?? "Dec";
+  return `${mon} ${lastDay}, ${year}`;
+}
