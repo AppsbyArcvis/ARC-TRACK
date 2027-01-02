@@ -95,13 +95,13 @@ export function InstallAppButton({ compact = false, className }: { compact?: boo
         onClick={handleClick}
         aria-label="Install ARC-TRACK app on phone"
         className={cx(
-          "inline-flex items-center gap-1.5 rounded-full bg-gold/20 text-gold-ink ring-1 ring-gold/40 transition hover:bg-gold/30",
-          compact ? "px-3 py-1.5 text-[12px] font-semibold" : "px-3.5 py-2 text-[13px] font-semibold",
+          "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/20 font-semibold text-gold-ink transition hover:bg-gold/30",
+          compact ? "h-9 w-9 sm:w-auto sm:px-3 text-[12.5px]" : "h-10 px-3.5 text-[13px]",
           className,
         )}
       >
-        <Smartphone size={14} />
-        <span>{compact ? "Install" : "Install App"}</span>
+        <Smartphone size={compact ? 15 : 14} className="shrink-0" />
+        <span className={compact ? "hidden sm:inline" : undefined}>{compact ? "Install" : "Install App"}</span>
       </button>
 
       {open && (
