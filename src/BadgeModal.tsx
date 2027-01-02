@@ -11,6 +11,7 @@ import {
   type CoreWorker,
   type VisionPerson,
 } from "./data";
+import { translateCoreRole, translateWorkerRole, useLang } from "./i18n";
 import { Logo } from "./Logo";
 import { generateQrDataUrl, renderBadgeCardPng, type BadgeCardSpec } from "./qr";
 import { useStore } from "./store";
@@ -44,6 +45,7 @@ export function BadgeModal({
   onClose: () => void;
 }) {
   const { settings, ceo, coreWorkersById, visionPeopleById, call } = useStore();
+  const { lang, t } = useLang();
   const [qrUrl, setQrUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -55,17 +57,19 @@ export function BadgeModal({
   let avatarKind: VisionPerson["kind"] | "ceo" | undefined;
   let enrolled = false;
   let reissueEndpoint = "";
+  let displaySubtitle = "";
 
   if (subject.division === "ceo") {
     const live = ceo ?? subject.ceo;
     avatarKind = "ceo";
     enrolled = hasEnrolledBiometrics(live);
     reissueEndpoint = "/api/ceo/reissue-badge";
+    displaySubtitle = `${live.position} · ${live.department}`;
     spec = {
       divisionLabel: "ARC-CORE · EXECUTIVE ID",
       headerBadge: `STATION ${settings.stationCode} · SCAN TO VERIFY`,
       name: live.name,
-      subtitle: `${live.position} · ${live.department}`,
+      subtitle: displaySubtitle,
       pillTitle: "CHIEF EXECUTIVE",
       shiftStart: live.shiftStart,
       shiftEnd: live.shiftEnd,
@@ -81,11 +85,12 @@ export function BadgeModal({
     avatarRole = live.role;
     enrolled = hasEnrolledBiometrics(live);
     reissueEndpoint = live.isCeo ? "/api/ceo/reissue-badge" : `/api/core/workers/${encodeURIComponent(live.id)}/reissue-badge`;
+    displaySubtitle = `${live.position} · ${live.department}`;
     spec = {
       divisionLabel: "ARC-CORE · OFFICE ID",
       headerBadge: `STATION ${settings.stationCode} · SCAN TO VERIFY`,
       name: live.name,
-      subtitle: `${live.position} · ${live.department}`,
+      subtitle: displaySubtitle,
       pillTitle: live.isCeo ? "CHIEF EXECUTIVE" : ROLE_META[live.role].label.toUpperCase(),
       shiftStart: live.shiftStart,
       shiftEnd: live.shiftEnd,
@@ -102,6 +107,7 @@ export function BadgeModal({
     avatarKind = live.kind;
     enrolled = hasEnrolledBiometrics(live);
     reissueEndpoint = `/api/vision/people/${encodeURIComponent(live.id)}/reissue-badge`;
+    displaySubtitle = `${translateWorkerRole(live.role, lang)}${siteName ? ` · ${siteName}` : ""}`;
     spec = {
       divisionLabel: "ARC-VISION · SITE ID",
       headerBadge: "SCAN AT SITE TO VERIFY",
@@ -185,8 +191,19 @@ export function BadgeModal({
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const divisionDisplay =
+    subject.division === "ceo"
+      ? t("ARC-CORE · EXECUTIVE ID", "ARC-CORE · ID NG EHEKUTIBO")
+      : subject.division === "core"
+        ? t("ARC-CORE · OFFICE ID", "ARC-CORE · ID SA OPISINA")
+        : t("ARC-VISION · SITE ID", "ARC-VISION · ID SA SITE");
+
   return (
-    <Sheet title={subject.division === "vision" ? "Official Site ID Badge" : "Official QR ID Badge"} onClose={onClose} maxWidth="sm:max-w-md">
+    <Sheet
+      title={subject.division === "vision" ? t("Official Site ID Badge", "Opisyal na Site ID Badge") : t("Official QR ID Badge", "Opisyal na QR ID Badge")}
+      onClose={onClose}
+      maxWidth="sm:max-w-md"
+    >
       <div className="mx-auto max-w-[330px] overflow-hidden rounded-[28px] bg-hero p-4 text-on-hero shadow-xl">
         <div className="mx-auto mb-3 h-1.5 w-14 rounded-full bg-black/35" />
         <div className="flex items-center justify-between px-1">
@@ -195,7 +212,7 @@ export function BadgeModal({
             <div>
               <p className="text-[14px] font-bold leading-none tracking-tight">{settings.appName}</p>
               <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.16em] text-on-hero/65">
-                {spec.divisionLabel}
+                {divisionDisplay}
               </p>
             </div>
           </div>
@@ -209,15 +226,22 @@ export function BadgeModal({
             <Avatar name={spec.name} role={avatarRole} kind={avatarKind} size={64} photo={spec.avatarPhoto} />
           </div>
           <h4 className="mt-2.5 truncate text-[18px] font-bold tracking-tight">{spec.name}</h4>
-          <p className="truncate text-[12px] text-[#6a5d64]">{spec.subtitle}</p>
+          <p className="truncate text-[12px] text-[#6a5d64]">{displaySubtitle}</p>
           <div className="mt-2 flex items-center justify-center gap-2">
             {subject.division === "core" && !subject.worker.isCeo && avatarRole ? (
               <RoleTag role={avatarRole} />
             ) : subject.division === "vision" && avatarKind ? (
-              <KindTag kind={avatarKind} label={VISION_KIND_LABEL[avatarKind as VisionPerson["kind"]]} />
+              <KindTag
+                kind={avatarKind}
+                label={
+                  avatarKind === "supervisor"
+                    ? t("Site Manager", "Site Manager")
+                    : t("Site Personnel", "Tauhan sa Site")
+                }
+              />
             ) : (
               <span className="rounded-full bg-[#2e1a28] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#f6ebdc]">
-                Chief Executive
+                {translateCoreRole("executive", lang, true)}
               </span>
             )}
             <span className="font-mono text-[10px] text-[#6a5d64]">
@@ -227,26 +251,26 @@ export function BadgeModal({
 
           <div className="mx-auto mt-3.5 grid aspect-square w-[196px] place-items-center rounded-2xl border border-[#cdbdaa] bg-[#f7f0e6] p-2">
             {qrUrl ? (
-              <img src={qrUrl} alt={`QR badge for ${spec.name}`} className="h-full w-full object-contain" />
+              <img src={qrUrl} alt={t(`QR badge for ${spec.name}`, `QR badge ni ${spec.name}`)} className="h-full w-full object-contain" />
             ) : (
-              <span className="font-mono text-[11px] text-[#6a5d64]">Generating QR…</span>
+              <span className="font-mono text-[11px] text-[#6a5d64]">{t("Generating QR…", "Ginagawa ang QR…")}</span>
             )}
           </div>
 
           <p className="mt-3 font-mono text-[16px] font-bold tracking-wider">{spec.employeeNo}</p>
           <p className="mt-0.5 flex items-center justify-center gap-1 font-mono text-[10px] text-[#6a5d64]">
             <ShieldCheck size={11} className="text-[#7a4c0f]" />
-            TOKEN {spec.badgeToken.slice(0, 6)} · {enrolled ? "FACE ENROLLED" : "AWAITING FACE"}
+            TOKEN {spec.badgeToken.slice(0, 6)} · {enrolled ? t("FACE ENROLLED", "NAKA-ENROLL ANG FACE") : t("AWAITING FACE", "WALANG FACE ID")}
           </p>
         </div>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         <PrimaryButton tone="gold" disabled={busy || !qrUrl} onClick={handleDownload}>
-          <Download size={16} /> Download PNG
+          <Download size={16} /> {t("Download PNG", "I-download (PNG)")}
         </PrimaryButton>
         <PrimaryButton tone="hero" disabled={busy || !qrUrl} onClick={handlePrint}>
-          <Printer size={16} /> Print Card
+          <Printer size={16} /> {t("Print Card", "I-print ang Card")}
         </PrimaryButton>
       </div>
 
@@ -257,7 +281,7 @@ export function BadgeModal({
           className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-fg/[0.06] py-2.5 text-[12px] font-medium text-fg/80 hover:bg-fg/10"
         >
           {copied ? <Check size={13} /> : <Copy size={13} />}
-          {copied ? "Badge payload copied" : "Copy QR payload"}
+          {copied ? t("Badge payload copied", "Nakopya ang QR code") : t("Copy QR payload", "Kopyahin ang QR code")}
         </button>
 
         {canReissue && !confirmReissue && (
@@ -266,16 +290,19 @@ export function BadgeModal({
             onClick={() => setConfirmReissue(true)}
             className="flex items-center justify-center gap-1.5 rounded-full bg-clay/15 px-4 py-2.5 text-[12px] font-medium text-clay-ink hover:bg-clay/25"
           >
-            <RefreshCw size={13} /> Reissue QR
+            <RefreshCw size={13} /> {t("Reissue QR", "Palitan ang QR")}
           </button>
         )}
       </div>
 
       {confirmReissue && (
         <div className="mt-3 rounded-2xl bg-clay/15 p-3.5 text-[12px]">
-          <p className="font-semibold text-clay-ink">Revoke current QR badge?</p>
+          <p className="font-semibold text-clay-ink">{t("Revoke current QR badge?", "Bawiin ang kasalukuyang QR badge?")}</p>
           <p className="mt-0.5 text-fg/75">
-            Any previously printed or saved QR card for {spec.name} will immediately stop working.
+            {t(
+              `Any previously printed or saved QR card for ${spec.name} will immediately stop working.`,
+              `Hindi na gagana agad ang lahat ng lumang QR card ni ${spec.name}.`,
+            )}
           </p>
           <div className="mt-2.5 flex gap-2">
             <button
@@ -283,7 +310,7 @@ export function BadgeModal({
               onClick={() => setConfirmReissue(false)}
               className="flex-1 rounded-full bg-surface py-2 font-medium ring-1 ring-line"
             >
-              Cancel
+              {t("Cancel", "Kanselahin")}
             </button>
             <button
               type="button"
@@ -291,7 +318,7 @@ export function BadgeModal({
               onClick={handleReissue}
               className="flex-1 rounded-full bg-clay py-2 font-semibold text-on-hero"
             >
-              Reissue now
+              {t("Reissue now", "Palitan ngayon")}
             </button>
           </div>
         </div>

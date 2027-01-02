@@ -15,6 +15,7 @@ import {
   addDays,
   buildRange,
   computePayroll,
+  dayOfWeek,
   deductionSchedule,
   fmtDate,
   fmtMoney,
@@ -31,7 +32,7 @@ import {
   type VisionOvertime,
   type VisionPerson,
 } from "../data";
-import { useLang } from "../i18n";
+import { translateWorkerRole, useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   ApprovalChip,
@@ -60,7 +61,7 @@ export function VisionOverview({
   onNavigate: (tab: "tracker" | "requests" | "payroll" | "sites" | "budget") => void;
 }) {
   const { vision, visionWorkers, visionSupervisors, visionPeopleById, settings } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const today = todayKey();
   const weekEnd = weekEndFor(today);
   const cur = settings.currency;
@@ -93,35 +94,39 @@ export function VisionOverview({
 
   return (
     <>
-      <PageTitle kicker={`ARC-VISION · ${settings.companyName}`} title="Field & Payroll Overview" showMobileLogo />
+      <PageTitle
+        kicker={`ARC-VISION · ${settings.companyName}`}
+        title={t("Field & Payroll Overview", "Buod ng Site at Pasahod")}
+        showMobileLogo
+      />
 
       <BudgetAlertBanner onOpenBudget={() => onNavigate("budget")} compact />
 
       <div className="grid gap-3 md:grid-cols-[1.2fr_1fr]">
         <Card className="flex items-center gap-5 p-5">
-          <Ring value={counts.pct} size={96} stroke={9} label="crew active" />
+          <Ring value={counts.pct} size={96} stroke={9} label={t("crew active", "aktibong tauhan")} />
           <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5 text-[12px]">
             <div>
-              <p className="text-muted">On time now</p>
+              <p className="text-muted">{t("On time now", "Nasa oras ngayon")}</p>
               <p className="font-mono text-[20px] font-semibold text-gold-ink">{counts.onTime}</p>
             </div>
             <div>
-              <p className="text-muted">Late now</p>
+              <p className="text-muted">{t("Late now", "Huli / Late ngayon")}</p>
               <p className="font-mono text-[20px] font-semibold text-clay-ink">{counts.late}</p>
             </div>
             <div>
-              <p className="text-muted">Clocked out</p>
+              <p className="text-muted">{t("Clocked out", "Naka-time out")}</p>
               <p className="font-mono text-[20px] font-semibold text-mauve-ink">{counts.outCount}</p>
             </div>
             <div>
-              <p className="text-muted">Not in yet</p>
+              <p className="text-muted">{t("Not in yet", "Hindi pa pumasok")}</p>
               <p className="font-mono text-[20px] font-semibold">{counts.notInCount}</p>
             </div>
           </div>
         </Card>
 
         <div className="grid grid-cols-2 gap-3">
-          <Stat label={t("Saturday Payroll", "Sabado Payroll")} value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} tone="gold" />
+          <Stat label={t("Saturday Payroll", "Pasahod sa Sabado")} value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} tone="gold" />
           <Stat
             label={t("Pending Approvals", "Nakabinbin")}
             value={totalPending}
@@ -134,7 +139,7 @@ export function VisionOverview({
             className="flex items-center justify-between rounded-[20px] border border-line bg-surface px-4 py-3 text-left transition hover:bg-fg/[0.04]"
           >
             <span className="flex items-center gap-2 text-[13.5px] font-semibold">
-              <Wallet size={16} className="text-gold-ink" /> Payroll
+              <Wallet size={16} className="text-gold-ink" /> {t("Payroll", "Pasahod")}
             </span>
             <ChevronRight size={16} className="text-fg/40" />
           </button>
@@ -176,7 +181,7 @@ export function VisionOverview({
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-semibold">{sup.siteName}</p>
                     <p className="text-[12.5px] text-muted">
-                      Mgr: {sup.name} · {active}/{crew.length} {t("crew today", "tauhan ngayon")}
+                      {t("Mgr:", "Tagapamahala:")} {sup.name} · {active}/{crew.length} {t("crew today", "tauhan ngayon")}
                     </p>
                   </div>
                   <KindTag kind="supervisor" label={sup.employeeNo} />
@@ -195,7 +200,7 @@ export function VisionOverview({
       <SectionTitle
         action={
           <button type="button" onClick={() => onNavigate("tracker")} className="text-[12.5px] font-semibold text-gold-ink">
-            {t("Full tracker", "Buong tracker")} ›
+            {t("Full tracker", "Buong talaan")} ›
           </button>
         }
       >
@@ -236,7 +241,7 @@ export function VisionOverview({
 
 export function VisionTracker() {
   const { vision, visionPeopleById, visionSupervisors } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [date, setDate] = useState(todayKey());
   const [site, setSite] = useState("all");
   const [q, setQ] = useState("");
@@ -263,7 +268,7 @@ export function VisionTracker() {
     <>
       <PageTitle
         kicker={t("ARC-VISION · Biometric Field Audit", "ARC-VISION · Audit ng Attendance sa Site")}
-        title={t("Site Attendance Tracker", "Tracker ng Attendance sa Site")}
+        title={t("Site Attendance Tracker", "Tagasubaybay ng Attendance sa Site")}
         showMobileLogo
       />
 
@@ -291,7 +296,9 @@ export function VisionTracker() {
                     <div className="w-full bg-clay" style={{ height: `${hLate}%` }} />
                     <div className="w-full bg-gold" style={{ height: `${hOn}%` }} />
                   </div>
-                  <span className="font-mono text-[10.5px] text-muted">{fmtDate(d, { weekday: "narrow" })}</span>
+                  <span className="font-mono text-[10.5px] text-muted">
+                    {lang === "tl" ? ["Li", "Lu", "Ma", "Mi", "Hu", "Bi", "Sa"][dayOfWeek(d)] : fmtDate(d, { weekday: "narrow" })}
+                  </span>
                 </button>
               );
             })}
@@ -584,7 +591,7 @@ export function VisionOvertimeRequests({ onlyPending }: { onlyPending: boolean }
 
 export function VisionFinanceRequests({ kind, onlyPending }: { kind: "cash-advance" | "loan"; onlyPending: boolean }) {
   const { vision, visionPeopleById, settings } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const today = todayKey();
   const list = vision.finance
     .filter((f) => f.kind === kind && (!onlyPending || f.status === "pending"))
@@ -612,7 +619,7 @@ export function VisionFinanceRequests({ kind, onlyPending }: { kind: "cash-advan
                   <ApprovalChip status={f.status} />
                 </div>
                 <p className="text-[12.5px] text-muted">
-                  {w?.role} · {t("filed", "isinumite")} {fmtDate(f.filedAt, { weekday: "short", month: "short", day: "numeric" })} {t("by", "ni")} {sup?.name ?? "—"}
+                  {w?.role ? translateWorkerRole(w.role, lang) : ""} · {t("filed", "isinumite")} {fmtDate(f.filedAt, { weekday: "short", month: "short", day: "numeric" })} {t("by", "ni")} {sup?.name ?? "—"}
                 </p>
                 {f.note && <p className="mt-1 text-[13.5px]">“{f.note}”</p>}
               </div>

@@ -277,14 +277,15 @@ export function Sheet({
   footer?: ReactNode;
   maxWidth?: string;
 }) {
+  const { t } = useLang();
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4">
-      <button type="button" aria-label="Close" className="anim-fade fixed inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
+      <button type="button" aria-label={t("Close", "Isara")} className="anim-fade fixed inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
       <div className={cx("anim-sheet relative z-10 flex max-h-[90dvh] w-full flex-col rounded-t-[28px] bg-bg ring-1 ring-line sm:rounded-[28px] sm:shadow-2xl", maxWidth)}>
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-fg/15 sm:hidden" />
         <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3.5 sm:pt-5">
           <h3 className="text-[17px] font-semibold tracking-tight">{title}</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fg/[0.06] hover:bg-fg/10">
+          <button type="button" onClick={onClose} aria-label={t("Close", "Isara")} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fg/[0.06] hover:bg-fg/10">
             <X size={16} />
           </button>
         </div>
@@ -451,9 +452,9 @@ export function Stat({
   const dot = { gold: "bg-gold", clay: "bg-clay", mauve: "bg-mauve", absent: "bg-absent" }[tone ?? "gold"];
   return (
     <div className="rounded-[22px] border border-line bg-surface p-4">
-      <p className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-fg/65">
-        <span className={cx("h-2 w-2 shrink-0 rounded-full", dot)} />
-        <span className="truncate">{label}</span>
+      <p className="flex items-start gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-fg/65">
+        <span className={cx("mt-1 h-2 w-2 shrink-0 rounded-full", dot)} />
+        <span className="leading-tight">{label}</span>
       </p>
       <p className="mt-2 truncate font-mono text-[22px] font-semibold leading-none tracking-tight tabular-nums sm:text-[26px]">{value}</p>
       {sub && <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-muted">{sub}</p>}
@@ -551,139 +552,139 @@ export function ResponsiveShell<K extends string>({
   const { t } = useLang();
   const mobileItems = navItems.filter((n) => !n.desktopOnly);
   return (
-    <div className="flex h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-bg text-fg">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-[100dvh] w-[264px] shrink-0 flex-col border-r border-line bg-surface/75 p-5 lg:flex">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Logo size={38} />
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold leading-tight tracking-tight">{appName}</p>
-              <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-fg/60">{companyName}</p>
+    <div className="flex h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden bg-bg text-fg">
+      {/* Unified Sticky Top Bar */}
+      <header className="z-30 shrink-0 border-b border-line bg-surface/92 backdrop-blur-md">
+        {/* Row 1: Brand, Workspace Switcher (lg+), Actions, Language, Theme & Full User Profile */}
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 sm:py-3">
+          {/* Brand — never truncated */}
+          <div className="flex shrink-0 items-center gap-2.5">
+            <Logo size={34} />
+            <div>
+              <p className="whitespace-nowrap text-[15px] font-bold leading-tight tracking-tight sm:text-[16px]">{appName}</p>
+              <p className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.14em] text-fg/65">{companyName}</p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <LanguageSelect compact />
-            <ThemeToggle />
-          </div>
-        </div>
 
-        {workspaceSwitcher && <div className="mt-4">{workspaceSwitcher}</div>}
+          {/* Center workspace switcher (desktop lg+) */}
+          {workspaceSwitcher && <div className="hidden shrink-0 lg:block">{workspaceSwitcher}</div>}
 
-        {showNav ? (
-          <nav className="no-scrollbar mt-5 flex-1 space-y-1 overflow-y-auto">
-            {navItems.map((item) => {
-              const active = item.key === activeKey;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => onSelect(item.key)}
-                  className={cx(
-                    "flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-[14.5px] font-semibold transition",
-                    active ? "bg-hero text-on-hero shadow-sm" : "text-fg/78 hover:bg-fg/[0.06] hover:text-fg",
-                  )}
-                >
-                  <span className="flex items-center gap-3">
-                    <item.icon size={18} strokeWidth={active ? 2.2 : 1.8} />
-                    {item.label}
-                  </span>
-                  {item.badge ? (
-                    <span className={cx("rounded-full px-2 py-0.5 font-mono text-[11.5px]", active ? "bg-gold text-on-accent" : "bg-clay text-on-hero")}>
-                      {item.badge}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </nav>
-        ) : (
-          <div className="mt-6 rounded-2xl border border-dashed border-line p-3.5 text-[13px] text-fg/75">
-            {t(
-              "Complete verification to unlock all workspace tabs.",
-              "Tapusin ang verification para mabuksan ang lahat ng tab ng workspace.",
-            )}
-          </div>
-        )}
-
-        <div className="mt-auto space-y-3 pt-4">
-          {sidebarFooter}
-          <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-bg/80 p-2.5">
-            <Avatar name={user.name} kind={user.kind} role={user.role} size={36} photo={user.photo} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13.5px] font-semibold">{user.name}</p>
-              <p className="truncate text-[11.5px] text-fg/70">{user.subtitle}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onSignOut}
-              aria-label={t("Sign out", "Mag-sign out")}
-              title={t("Sign out", "Mag-sign out")}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line/60 bg-fg/[0.06] text-fg/80 hover:bg-fg/12"
-            >
-              <LogOut size={15} />
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main content area */}
-      <main className="relative h-[100dvh] min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
-        <div className="sticky top-0 z-20 space-y-2 border-b border-line bg-bg/92 px-4 py-2.5 backdrop-blur lg:hidden">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <Logo size={28} />
-              <div className="min-w-0">
-                <p className="truncate text-[14px] font-bold leading-none tracking-tight">{appName}</p>
-                <p className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-fg/65">{companyName}</p>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <InstallAppButton compact />
+          {/* Right actions, controls & full user profile */}
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            {sidebarFooter && <div className="hidden shrink-0 items-center md:flex">{sidebarFooter}</div>}
+            <InstallAppButton compact />
+            <span className="inline-flex sm:hidden">
               <LanguageSelect compact />
-              <ThemeToggle />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <LanguageSelect />
+            </span>
+            <ThemeToggle />
+            <div className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-line bg-bg/85 py-1 pl-1.5 pr-1.5 sm:py-1.5 sm:pl-2">
+              <Avatar name={user.name} kind={user.kind} role={user.role} size={32} photo={user.photo} />
+              <div className="hidden leading-tight md:block">
+                <p className="whitespace-nowrap text-[13.5px] font-semibold text-fg">{user.name}</p>
+                <p className="whitespace-nowrap text-[11.5px] text-fg/70">{user.subtitle}</p>
+              </div>
               <button
                 type="button"
                 onClick={onSignOut}
-                className="flex items-center gap-1.5 rounded-xl border border-line bg-surface py-1 pl-1 pr-2.5"
                 aria-label={t("Sign out", "Mag-sign out")}
                 title={t("Sign out", "Mag-sign out")}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-line/60 bg-fg/[0.06] text-fg/80 transition hover:bg-fg/12"
               >
-                <Avatar name={user.name} kind={user.kind} role={user.role} size={28} photo={user.photo} />
-                <LogOut size={14} className="text-fg/75" />
+                <LogOut size={15} />
               </button>
             </div>
           </div>
-          {workspaceSwitcher && <div className="mx-auto max-w-5xl">{workspaceSwitcher}</div>}
         </div>
-        <div key={activeKey} className="anim-fade mx-auto w-full max-w-5xl px-4 pb-36 pt-5 sm:px-8 lg:pb-12 lg:pt-8">
+
+        {/* Mobile/Tablet switcher sub-row */}
+        {workspaceSwitcher && (
+          <div className="border-t border-line/60 px-4 py-2 lg:hidden">
+            <div className="mx-auto max-w-6xl">{workspaceSwitcher}</div>
+          </div>
+        )}
+
+        {/* Row 2: Desktop Horizontal Navigation Bar */}
+        <div className="hidden border-t border-line/70 bg-bg/55 lg:block">
+          <div className="mx-auto w-full max-w-7xl px-6 py-2">
+            {showNav ? (
+              <nav aria-label={t("Primary navigation", "Pangunahing nabigasyon")} className="flex flex-wrap items-center gap-1">
+                {navItems.map((item) => {
+                  const active = item.key === activeKey;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => onSelect(item.key)}
+                      className={cx(
+                        "inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-[13.5px] font-semibold transition",
+                        active ? "bg-hero text-on-hero shadow-sm" : "text-fg/78 hover:bg-fg/[0.07] hover:text-fg",
+                      )}
+                    >
+                      <item.icon size={17} strokeWidth={active ? 2.2 : 1.8} />
+                      <span>{item.label}</span>
+                      {item.badge ? (
+                        <span className={cx("rounded-full px-2 py-0.5 font-mono text-[11px] leading-none", active ? "bg-gold text-on-accent" : "bg-clay text-on-hero")}>
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : (
+              <div className="rounded-xl border border-dashed border-line px-4 py-2 text-[13px] text-fg/75">
+                {t(
+                  "Complete verification to unlock all workspace tabs.",
+                  "Tapusin ang verification para mabuksan ang lahat ng tab ng workspace.",
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main content area */}
+      <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
+        <div key={activeKey} className="anim-fade mx-auto w-full max-w-6xl px-4 pb-36 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-7">
           {children}
         </div>
       </main>
 
       {/* Mobile / Tablet floating bottom pill nav */}
-      {showNav && (
-        <nav className="anim-rise fixed inset-x-2 bottom-3 z-30 mx-auto flex max-w-lg rounded-[22px] border border-white/10 bg-hero/95 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_12px_40px_-12px_rgba(18,20,23,0.65)] backdrop-blur lg:hidden">
-          {mobileItems.map((tItem) => {
-            const active = activeKey === tItem.key;
-            return (
-              <button
-                key={tItem.key}
-                type="button"
-                onClick={() => onSelect(tItem.key)}
-                className={cx(
-                  "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-semibold leading-tight tracking-tight transition",
-                  active ? "bg-gold text-on-accent" : "text-on-hero/78",
-                )}
-              >
-                <tItem.icon size={18} strokeWidth={active ? 2.3 : 1.8} />
-                <span className="max-w-full truncate">{tItem.shortLabel ?? tItem.label}</span>
-                {tItem.badge ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-clay" /> : null}
-              </button>
-            );
-          })}
-        </nav>
-      )}
+      {showNav && (() => {
+        const scrollableMobile = mobileItems.length > 5;
+        return (
+          <nav
+            className={cx(
+              "anim-rise fixed inset-x-2 bottom-3 z-30 mx-auto flex max-w-xl rounded-[22px] border border-white/10 bg-hero/95 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_12px_40px_-12px_rgba(18,20,23,0.65)] backdrop-blur lg:hidden",
+              scrollableMobile && "no-scrollbar gap-0.5 overflow-x-auto",
+            )}
+          >
+            {mobileItems.map((tItem) => {
+              const active = activeKey === tItem.key;
+              return (
+                <button
+                  key={tItem.key}
+                  type="button"
+                  onClick={() => onSelect(tItem.key)}
+                  className={cx(
+                    "relative flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] font-semibold leading-tight tracking-tight transition",
+                    scrollableMobile ? "min-w-[60px] shrink-0 px-2.5" : "min-w-0 flex-1 px-1",
+                    active ? "bg-gold text-on-accent" : "text-on-hero/78",
+                  )}
+                >
+                  <tItem.icon size={18} strokeWidth={active ? 2.3 : 1.8} />
+                  <span className="whitespace-nowrap">{tItem.shortLabel ?? tItem.label}</span>
+                  {tItem.badge ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-clay" /> : null}
+                </button>
+              );
+            })}
+          </nav>
+        );
+      })()}
     </div>
   );
 }

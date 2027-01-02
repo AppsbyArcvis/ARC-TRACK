@@ -5,6 +5,7 @@ import {
   fmtTime, isWeekdayKey, monthDays, monthName, monthsInYear, nowMinutes, startOfMonth, startOfWeek,
   statusLabel, todayKey, coreToCSV, type CoreAttendance, type CoreWorker,
 } from "../data";
+import { translateLiveStatus, useLang } from "../i18n";
 import { useStore } from "../store";
 import { Avatar, Card, cx, Empty, PageTitle, Ring, SectionTitle, Segmented, STATUS_HEX, STATUS_TEXT } from "../ui";
 
@@ -12,6 +13,7 @@ type Period = "weekly" | "monthly" | "yearly";
 
 export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; showAllOverview?: boolean }) {
   const { core, settings } = useStore();
+  const { lang, t } = useLang();
   const attendance = core.attendance;
   const workers = core.workers;
   const today = todayKey();
@@ -98,11 +100,13 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
       .sort((a, b) => b.pct - a.pct || b.on - a.on || a.late - b.late);
   }, [scopeWorker, workers, records, weekdays]);
 
+  const weekdayLabels = lang === "tl" ? ["Lin", "Lun", "Mar", "Miy", "Huw", "Biy", "Sab"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
   return (
     <>
       <PageTitle
-        kicker="ARC-CORE · Office & OJT"
-        title={worker ? "Attendance Reports" : "Organization Reports"}
+        kicker={t("ARC-CORE · Office & OJT", "ARC-CORE · Opisina at OJT")}
+        title={worker ? t("Attendance Reports", "Mga Ulat sa Attendance") : t("Organization Reports", "Mga Ulat ng Organisasyon")}
         showMobileLogo
         action={
           <button
@@ -110,7 +114,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
             onClick={exportCsv}
             className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-[13px] font-semibold transition hover:bg-fg/[0.04]"
           >
-            <Download size={14} /> Export CSV
+            <Download size={14} /> {t("Export CSV", "I-export (CSV)")}
           </button>
         }
       />
@@ -120,9 +124,9 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
           value={period}
           onChange={setPeriod}
           options={[
-            { value: "weekly", label: "Weekly" },
-            { value: "monthly", label: "Monthly" },
-            { value: "yearly", label: "Yearly" },
+            { value: "weekly", label: t("Weekly", "Lingguhan") },
+            { value: "monthly", label: t("Monthly", "Buwanan") },
+            { value: "yearly", label: t("Yearly", "Taunan") },
           ]}
         />
         {!worker && (
@@ -131,7 +135,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
             onChange={(e) => setSelectedId(e.target.value)}
             className="h-10 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-fg focus:border-gold"
           >
-            <option value="all">All office workers ({workers.length})</option>
+            <option value="all">{t("All office workers", "Lahat ng empleyado")} ({workers.length})</option>
             {workers.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name} ({w.employeeNo})
@@ -143,32 +147,32 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
 
       <div className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-surface px-3.5 py-2.5">
         <button type="button" onClick={() => shift(-1)} className="rounded-xl px-3 py-1.5 text-[13.5px] font-semibold hover:bg-fg/[0.06]">
-          ‹ Prev
+          ‹ {t("Prev", "Nakaraan")}
         </button>
         <p className="font-mono text-[13.5px] font-semibold">{titleLabel}</p>
         <button type="button" onClick={() => shift(1)} className="rounded-xl px-3 py-1.5 text-[13.5px] font-semibold hover:bg-fg/[0.06]">
-          Next ›
+          {t("Next", "Susunod")} ›
         </button>
       </div>
 
       <Card className="mt-4">
         <div className="flex flex-wrap items-center gap-5">
-          <Ring value={counts.pct} size={102} stroke={10} label="punctual" />
+          <Ring value={counts.pct} size={102} stroke={10} label={t("punctual", "nasa oras")} />
           <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
-              <p className="text-[11px] font-medium text-muted">On time</p>
+              <p className="text-[11px] font-medium text-muted">{t("On time", "Nasa oras")}</p>
               <p className={cx("mt-0.5 font-mono text-[22px] font-semibold", STATUS_TEXT["on-time"])}>{counts.onTime}</p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-muted">Late</p>
+              <p className="text-[11px] font-medium text-muted">{t("Late", "Huli / Late")}</p>
               <p className={cx("mt-0.5 font-mono text-[22px] font-semibold", STATUS_TEXT.late)}>{counts.late}</p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-muted">Absent</p>
+              <p className="text-[11px] font-medium text-muted">{t("Absent", "Liban")}</p>
               <p className={cx("mt-0.5 font-mono text-[22px] font-semibold", STATUS_TEXT.absent)}>{counts.absent}</p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-muted">Hours logged</p>
+              <p className="text-[11px] font-medium text-muted">{t("Hours logged", "Naitalang oras")}</p>
               <p className="mt-0.5 font-mono text-[22px] font-semibold">{fmtHours(counts.minutes)}</p>
             </div>
           </div>
@@ -177,7 +181,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
 
       {period === "weekly" && (
         <>
-          <SectionTitle>Weekly Breakdown</SectionTitle>
+          <SectionTitle>{t("Weekly Breakdown", "Lingguhang Buod")}</SectionTitle>
           <Card>
             <div className="grid grid-cols-7 gap-2">
               {range.map((d) => {
@@ -189,7 +193,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
                 const single = scopeWorker ? dayRecs[0] : undefined;
                 return (
                   <div key={d} className={cx("flex flex-col items-center rounded-2xl py-2.5 text-center", d === today ? "bg-gold/15 ring-1 ring-gold" : "bg-fg/[0.03]")}>
-                    <span className="font-mono text-[10px] uppercase text-muted">{fmtDate(d, { weekday: "short" })}</span>
+                    <span className="font-mono text-[10px] uppercase text-muted">{weekdayLabels[dayOfWeek(d)]}</span>
                     <span className="mt-0.5 font-mono text-[13px] font-semibold">{Number(d.slice(8))}</span>
                     <span
                       className="mt-2 h-3 w-3 rounded-full"
@@ -221,10 +225,10 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
 
       {period === "monthly" && (
         <>
-          <SectionTitle>{monthName(anchor)} Calendar</SectionTitle>
+          <SectionTitle>{monthName(anchor)} {t("Calendar", "Kalendaryo")}</SectionTitle>
           <Card>
             <div className="grid grid-cols-7 gap-1.5 text-center font-mono text-[10px] text-muted">
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+              {weekdayLabels.map((d) => (
                 <div key={d} className="py-1">{d}</div>
               ))}
               {Array.from({ length: dayOfWeek(startOfMonth(anchor)) }).map((_, i) => (
@@ -262,7 +266,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
 
       {period === "yearly" && (
         <>
-          <SectionTitle>{anchor.slice(0, 4)} Monthly Punctuality</SectionTitle>
+          <SectionTitle>{anchor.slice(0, 4)} {t("Monthly Punctuality", "Buwanang Kaagapan")}</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {monthsInYear(Number(anchor.slice(0, 4))).map((m) => {
               const md = monthDays(m).filter((d) => isWeekdayKey(d) && d <= today);
@@ -281,7 +285,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
                     <div className="h-full rounded-full bg-gold" style={{ width: `${md.length ? pct : 0}%` }} />
                   </div>
                   <p className="mt-2 text-[11px] text-muted">
-                    {on} on time · {late} late
+                    {on} {t("on time", "nasa oras")} · {late} {t("late", "huli")}
                   </p>
                 </Card>
               );
@@ -292,9 +296,9 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
 
       {!scopeWorker && showAllOverview !== false && (
         <>
-          <SectionTitle>Punctuality Ranking</SectionTitle>
+          <SectionTitle>{t("Punctuality Ranking", "Ranggo sa Pagiging Nasa Oras")}</SectionTitle>
           {leaderboard.length === 0 ? (
-            <Empty icon={Trophy}>No office workers added yet.</Empty>
+            <Empty icon={Trophy}>{t("No office workers added yet.", "Wala pang naidagdag na empleyado.")}</Empty>
           ) : (
             <div className="space-y-2">
               {leaderboard.map(({ w, on, late, abs, mins, pct }, i) => (
@@ -304,7 +308,7 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold">{w.name}</p>
                     <p className="text-[12px] text-muted">
-                      {on} on time · {late} late · {abs} absent · {fmtHours(mins)}
+                      {on} {t("on time", "nasa oras")} · {late} {t("late", "huli")} · {abs} {t("absent", "liban")} · {fmtHours(mins)}
                     </p>
                   </div>
                   <span className={cx("font-mono text-[15px] font-semibold", pct >= 90 ? "text-gold-ink" : pct >= 70 ? "text-clay-ink" : "text-absent-ink")}>
@@ -319,9 +323,9 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
 
       {scopeWorker && (
         <>
-          <SectionTitle>Recent Entries</SectionTitle>
+          <SectionTitle>{t("Recent Entries", "Kamakailang Tala")}</SectionTitle>
           {records.length === 0 ? (
-            <Empty>No records in this period.</Empty>
+            <Empty>{t("No records in this period.", "Walang tala sa panahong ito.")}</Empty>
           ) : (
             <div className="space-y-2">
               {[...records]
@@ -332,7 +336,13 @@ export function CoreReports({ worker, showAllOverview }: { worker?: CoreWorker; 
                     <div>
                       <p className="text-[14px] font-semibold">{fmtDate(r.date, { weekday: "short", month: "short", day: "numeric" })}</p>
                       <p className="font-mono text-[12px] text-muted">
-                        {r.timeIn != null ? fmtTime(r.timeIn) : "—"} – {r.timeOut != null ? fmtTime(r.timeOut) : "—"} · {coreStatusFor(scopeWorker, r.timeIn ?? scopeWorker.shiftStart, settings.graceMinutes) === "late" && r.status === "late" ? statusLabel(r.status) : statusLabel(r.status)}
+                        {r.timeIn != null ? fmtTime(r.timeIn) : "—"} – {r.timeOut != null ? fmtTime(r.timeOut) : "—"} ·{" "}
+                        {translateLiveStatus(
+                          coreStatusFor(scopeWorker, r.timeIn ?? scopeWorker.shiftStart, settings.graceMinutes) === "late" && r.status === "late"
+                            ? statusLabel(r.status)
+                            : statusLabel(r.status),
+                          lang,
+                        )}
                       </p>
                     </div>
                     <span className="font-mono text-[13px] font-semibold">{fmtHours(coreWorkedMinutes(r, r.date === today && r.timeOut == null ? nowMinutes() : undefined))}</span>

@@ -27,7 +27,6 @@ import {
   fmtTime,
   hasEnrolledBiometrics,
   nowMinutes,
-  ROLE_META,
   todayKey,
   type CoreWorker,
 } from "../data";
@@ -45,7 +44,7 @@ import {
   type LivenessAction,
   type LivenessProof,
 } from "../face";
-import { LanguageSelect, livenessPrompt, translateFaceHint, useLang } from "../i18n";
+import { LanguageSelect, livenessPrompt, translateCoreRole, translateFaceHint, useLang } from "../i18n";
 import { decodeQrFromFile, decodeQrFromVideo } from "../qr";
 import { useStore } from "../store";
 import { Avatar, PrimaryButton, RoleTag, cx, inputCls } from "../ui";
@@ -104,6 +103,7 @@ function FlowFrame({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { t } = useLang();
   return (
     <div className="anim-fade fixed inset-0 z-50 flex flex-col bg-hero text-on-hero sm:items-center sm:justify-center sm:bg-black/70 sm:p-4 sm:backdrop-blur-sm">
       <div className="relative flex h-full w-full flex-col bg-hero sm:max-h-[94dvh] sm:max-w-[460px] sm:overflow-hidden sm:rounded-[34px] sm:shadow-2xl sm:ring-1 sm:ring-white/10">
@@ -121,7 +121,7 @@ function FlowFrame({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Cancel"
+                aria-label={t("Cancel", "Kanselahin")}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-on-hero/10 hover:bg-on-hero/15"
               >
                 <X size={18} />
@@ -174,7 +174,7 @@ export function CoreClockFlow({
   onClose: () => void;
 }) {
   const { settings, core, query, call } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const skipQr = Boolean((isSelfPortal || lockToWorker) && presetWorker);
   const resolvedInitMode: ClockMode =
     initialMode === "auto"
@@ -199,13 +199,14 @@ export function CoreClockFlow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [doneTime, setDoneTime] = useState(0);
-  const [doneSummary, setDoneSummary] = useState("");
+  const [doneMins, setDoneMins] = useState(0);
+  const [doneLate, setDoneLate] = useState(false);
 
   useEffect(() => {
     void ensureFaceModels().catch(() => {});
   }, []);
 
-  const location = useOfficeLocation(settings.officeAddress || "Main Office");
+  const location = useOfficeLocation(settings.officeAddress || t("Main Office", "Punong Opisina"));
   const needsPin = Boolean(worker?.isCeo);
   const needsPhoto = mode === "in" || mode === "out";
 
@@ -221,12 +222,6 @@ export function CoreClockFlow({
   const now = nowMinutes();
   const isLate = worker ? coreStatusFor(worker, now, settings.graceMinutes) === "late" : false;
   const stamp = () => stampNow(`${worker?.employeeNo ?? ""} · ${settings.stationCode} · ${mode.toUpperCase()}`);
-
-  const nextAfterFace = () => {
-    if (needsPin) setStep("pin");
-    else if (needsPhoto) setStep("photo");
-    else setStep("confirm");
-  };
 
   const nextAfterPin = () => {
     if (needsPhoto) setStep("photo");
@@ -270,7 +265,7 @@ export function CoreClockFlow({
           lateReason: isLate && lateReason.trim() ? lateReason.trim() : undefined,
         });
         setDoneTime(time);
-        setDoneSummary(isLate ? "Clocked in (marked late)." : "Clocked in on time. Have a productive day.");
+        setDoneLate(isLate);
         setStep("done");
         return;
       }
@@ -292,23 +287,27 @@ export function CoreClockFlow({
         });
         const mins = res.attendance.timeIn != null ? coreWorkedMinutes(res.attendance as never, time) : 0;
         setDoneTime(time);
-        setDoneSummary(mins > 0 ? `Clocked out after ${fmtHours(mins)} today.` : "Clocked out for today.");
+        setDoneMins(mins);
         setStep("done");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not complete request");
+      setError(err instanceof Error ? err.message : t("Could not complete request", "Hindi makumpleto ang request"));
     } finally {
       setBusy(false);
     }
   };
 
   const title =
-    mode === "in" ? "Clock in" : mode === "out" ? "Clock out" : "Open workspace";
+    mode === "in"
+      ? t("Clock in", "Mag-time in")
+      : mode === "out"
+        ? t("Clock out", "Mag-time out")
+        : t("Open workspace", "Buksan ang portal");
 
   return (
     <FlowFrame
       kicker={`ARC-CORE · ${title}`}
-      title="Scan ID badge"
+      title={t("Scan ID badge", "I-scan ang ID badge")}
       worker={worker}
       steps={steps}
       stepIndex={stepIndex}
@@ -324,14 +323,14 @@ export function CoreClockFlow({
               expectedWorkerId: lockToWorker ? presetWorker?.id : undefined,
             });
             if (initialMode === "in" && res.todayClockedIn) {
-              throw new Error(`${res.worker.name} already clocked in today.`);
+              throw new Error(t(`${res.worker.name} already clocked in today.`, `Naka-time in na si ${res.worker.name} ngayong araw.`));
             }
             if (initialMode === "out") {
-              if (!res.todayClockedIn) throw new Error(`${res.worker.name} has not clocked in today.`);
-              if (res.todayClockedOut) throw new Error(`${res.worker.name} already clocked out today.`);
+              if (!res.todayClockedIn) throw new Error(t(`${res.worker.name} has not clocked in today.`, `Hindi pa naka-time in si ${res.worker.name} ngayong araw.`));
+              if (res.todayClockedOut) throw new Error(t(`${res.worker.name} already clocked out today.`, `Naka-time out na si ${res.worker.name} ngayong araw.`));
             }
             if (initialMode === "resume" && !res.todayClockedIn) {
-              throw new Error("You must clock in first today before opening your workspace.");
+              throw new Error(t("You must clock in first today before opening your workspace.", "Mag-time in muna bago buksan ang iyong workspace."));
             }
             let nextMode: ClockMode = initialMode === "auto" ? "in" : initialMode;
             if (initialMode === "auto") {
@@ -383,11 +382,11 @@ export function CoreClockFlow({
 
       {step === "photo" && worker && (
         <CorePhotoStep
-          title={mode === "in" ? "Office arrival photo" : "Checkout photo"}
+          title={mode === "in" ? t("Office arrival photo", "Larawan sa pagdating sa opisina") : t("Checkout photo", "Larawan sa pag-alis")}
           body={
             mode === "in"
-              ? "Take a quick photo at your desk or office entrance for verification."
-              : "Take a quick checkout photo before wrapping up your shift."
+              ? t("Take a quick photo at your desk or office entrance for verification.", "Kumuha ng mabilis na larawan sa iyong mesa o pasukan ng opisina para sa beripikasyon.")
+              : t("Take a quick checkout photo before wrapping up your shift.", "Kumuha ng mabilis na larawan bago tapusin ang iyong shift.")
           }
           label={mode === "in" ? "TIME IN" : "TIME OUT"}
           stamp={stamp}
@@ -404,12 +403,12 @@ export function CoreClockFlow({
           <StepHeading
             title={
               mode === "in"
-                ? "Confirm clock in"
+                ? t("Confirm clock in", "Kumpirmahin ang time in")
                 : mode === "out"
-                  ? "Confirm clock out"
-                  : "Enter workspace"
+                  ? t("Confirm clock out", "Kumpirmahin ang time out")
+                  : t("Enter workspace", "Pumasok sa portal")
             }
-            body="Biometrics verified. Review the summary below."
+            body={t("Biometrics verified. Review the summary below.", "Na-verify ang biometrics. Suriin ang buod sa ibaba.")}
           />
 
           {allowChoiceAfterQr && (
@@ -449,7 +448,7 @@ export function CoreClockFlow({
             </div>
             <p className="mt-1 font-mono text-[42px] font-medium leading-none tracking-tight">{fmtTime(nowMinutes())}</p>
             <p className="mt-2 text-[13px] text-on-hero/75">
-              {ROLE_META[worker.role].label} · Shift {fmtTime(worker.shiftStart)} – {fmtTime(worker.shiftEnd)}
+              {translateCoreRole(worker.role, lang)} · {t("Shift", "Shift")} {fmtTime(worker.shiftStart)} – {fmtTime(worker.shiftEnd)}
             </p>
             {mode === "in" && (
               <span
@@ -473,13 +472,17 @@ export function CoreClockFlow({
                   <Check size={13} className="text-gold" /> Face ID
                 </p>
                 <p className="text-[11px] text-on-hero/75">
-                  {face.enrolledDesc ? t("3D 5-sample enrolled", "Na-enroll ang 3D Face ID") : face.score != null ? `${face.score.toFixed(1)}% match` : t("Verified", "Na-verify")}
+                  {face.enrolledDesc
+                    ? t("3D 5-sample enrolled", "Na-enroll ang 3D Face ID")
+                    : face.score != null
+                      ? `${face.score.toFixed(1)}% ${t("match", "tugma")}`
+                      : t("Verified", "Na-verify")}
                 </p>
               </div>
             </div>
             {sitePhoto && mode !== "resume" && (
               <button type="button" onClick={() => setStep("photo")} className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/10 bg-on-hero/[0.07] text-left">
-                <img src={sitePhoto} alt="Location proof" className="h-full w-full object-cover" />
+                <img src={sitePhoto} alt={t("Location proof", "Patunay ng lokasyon")} className="h-full w-full object-cover" />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2.5 pt-6">
                   <p className="flex items-center gap-1 text-[12.5px] font-semibold">
                     <Check size={13} className="text-gold" /> {t("Location", "Lokasyon")}
@@ -550,7 +553,15 @@ export function CoreClockFlow({
             {worker.name} · {mode === "in" ? "TIME IN" : "TIME OUT"}
           </p>
           <p className="mt-2 font-mono text-[46px] font-semibold leading-none tracking-tight">{fmtTime(doneTime)}</p>
-          <p className="mt-3 max-w-[320px] text-[14.5px] text-on-hero/80">{doneSummary}</p>
+          <p className="mt-3 max-w-[320px] text-[14.5px] text-on-hero/80">
+            {mode === "in"
+              ? doneLate
+                ? t("Clocked in (marked late).", "Naka-time in na (namarkahang late).")
+                : t("Clocked in on time. Have a productive day.", "Naka-time in sa tamang oras. Magandang araw sa trabaho.")
+              : doneMins > 0
+                ? t(`Clocked out after ${fmtHours(doneMins)} today.`, `Naka-time out na pagkatapos ng ${fmtHours(doneMins)} ngayong araw.`)
+                : t("Clocked out for today.", "Naka-time out na para ngayong araw.")}
+          </p>
           <div className="mt-auto w-full pt-8">
             <PrimaryButton tone="gold" onClick={onClose}>
               {t("Continue", "Magpatuloy")}
@@ -591,7 +602,7 @@ function CoreQrStep({
     try {
       const w = await onVerify(clean);
       if (expectedWorkerId && w.id !== expectedWorkerId) {
-        throw new Error(`That badge belongs to ${w.name}.`);
+        throw new Error(t(`That badge belongs to ${w.name}.`, `Ang badge na iyan ay kay ${w.name}.`));
       }
       setFound(w);
     } catch (err) {
@@ -718,14 +729,14 @@ function CoreQrStep({
               onClick={() => fileRef.current?.click()}
               className="flex items-center justify-center gap-1.5 rounded-full bg-on-hero/10 px-3 py-2.5 text-[12px] font-medium text-on-hero/90 hover:bg-on-hero/15"
             >
-              <ImageUp size={14} /> Scan badge image
+              <ImageUp size={14} /> {t("Scan badge image", "Larawan ng badge")}
             </button>
             <button
               type="button"
               onClick={() => setShowManual((s) => !s)}
               className="flex items-center justify-center gap-1.5 rounded-full bg-on-hero/10 px-3 py-2.5 text-[12px] font-medium text-on-hero/90 hover:bg-on-hero/15"
             >
-              <Keyboard size={14} /> Enter Employee ID
+              <Keyboard size={14} /> {t("Enter Employee ID", "Ilagay ang Employee ID")}
             </button>
           </div>
           {showManual && (
@@ -739,7 +750,7 @@ function CoreQrStep({
               <input
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value.toUpperCase())}
-                placeholder="e.g. FT-0231 or OJ-0317"
+                placeholder={t("e.g. FT-0231 or OJ-0317", "hal. FT-0231 o OJ-0317")}
                 className="min-w-0 flex-1 rounded-full bg-on-hero/10 px-4 py-2.5 font-mono text-[13px] text-on-hero placeholder:text-on-hero/40 focus:ring-1 focus:ring-gold"
               />
               <button
@@ -747,7 +758,7 @@ function CoreQrStep({
                 disabled={!manualCode.trim() || checking}
                 className="rounded-full bg-gold px-5 py-2.5 text-[13px] font-semibold text-on-accent disabled:opacity-40"
               >
-                {checking ? "…" : "Verify"}
+                {checking ? "…" : t("Verify", "I-verify")}
               </button>
             </form>
           )}
@@ -1305,7 +1316,9 @@ function CoreFaceStep({
 
       {allowFallback && (
         <div className="mt-4 rounded-2xl bg-on-hero/[0.08] p-4">
-          <p className="text-[12px] text-on-hero/78">No camera detected. Continue with an audit-flagged entry.</p>
+          <p className="text-[12px] text-on-hero/78">
+            {t("No camera detected. Continue with an audit-flagged entry.", "Walang camera na nakita. Magpatuloy gamit ang audit-flagged entry.")}
+          </p>
           <PrimaryButton
             tone="gold"
             className="mt-3"
@@ -1315,7 +1328,7 @@ function CoreFaceStep({
               onDone({ stampedImg: cam.capture(stamp(), "○ NO-CAMERA AUDIT FALLBACK"), mode: "fallback" });
             }}
           >
-            Continue with audit fallback
+            {t("Continue with audit fallback", "Magpatuloy (audit fallback)")}
           </PrimaryButton>
         </div>
       )}
@@ -1324,6 +1337,7 @@ function CoreFaceStep({
 }
 
 function CorePinStep({ worker, onVerify }: { worker: CoreWorker; onVerify: (pin: string) => Promise<void> }) {
+  const { t } = useLang();
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -1335,7 +1349,7 @@ function CorePinStep({ worker, onVerify }: { worker: CoreWorker; onVerify: (pin:
     try {
       await onVerify(pin);
     } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : "Incorrect passcode");
+      setErr(e2 instanceof Error ? e2.message : t("Incorrect passcode", "Maling passcode"));
     } finally {
       setBusy(false);
     }
@@ -1344,12 +1358,17 @@ function CorePinStep({ worker, onVerify }: { worker: CoreWorker; onVerify: (pin:
   return (
     <form onSubmit={submit} className="flex flex-1 flex-col">
       <StepHeading
-        title="Executive verification"
-        body={`Enter the administrator passcode for ${worker.name} to confirm this shift event.`}
+        title={t("Executive verification", "Beripikasyon ng Ehekutibo")}
+        body={t(
+          `Enter the administrator passcode for ${worker.name} to confirm this shift event.`,
+          `Ilagay ang passcode ng administrator para kay ${worker.name} upang makumpirma ang shift na ito.`,
+        )}
       />
       <div className="rounded-[24px] bg-on-hero/[0.06] p-4">
         <label className="block">
-          <span className="mb-1.5 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-on-hero/65">Administrator Passcode</span>
+          <span className="mb-1.5 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-on-hero/65">
+            {t("Administrator Passcode", "Passcode ng Administrator")}
+          </span>
           <input
             autoFocus
             type="password"
@@ -1363,7 +1382,7 @@ function CorePinStep({ worker, onVerify }: { worker: CoreWorker; onVerify: (pin:
       </div>
       <div className="mt-auto pt-6">
         <PrimaryButton type="submit" tone="gold" disabled={busy || pin.length < 4}>
-          {busy ? "Verifying…" : "Verify & continue"}
+          {busy ? t("Verifying…", "Sinusuri…") : t("Verify & continue", "I-verify at magpatuloy")}
         </PrimaryButton>
       </div>
     </form>
@@ -1385,6 +1404,7 @@ function CorePhotoStep({
   location: string;
   onDone: (img: string) => void;
 }) {
+  const { t } = useLang();
   const cam = useCamera("environment");
   const [shot, setShot] = useState("");
   return (
@@ -1392,7 +1412,7 @@ function CorePhotoStep({
       <StepHeading title={title} body={body} />
       <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[26px]">
         {shot ? (
-          <img src={shot} alt="Captured" className="anim-fade h-full w-full object-cover" />
+          <img src={shot} alt={t("Captured", "Kuha")} className="anim-fade h-full w-full object-cover" />
         ) : (
           <CameraFeed cam={cam} className="h-full w-full">
             <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-[10px] text-on-hero/85 backdrop-blur">
@@ -1405,17 +1425,17 @@ function CorePhotoStep({
         {shot ? (
           <div className="flex w-full gap-3">
             <button type="button" onClick={() => setShot("")} className="flex flex-1 items-center justify-center gap-2 rounded-full bg-on-hero/10 py-3.5 text-[15px] font-semibold">
-              <RotateCcw size={16} /> Retake
+              <RotateCcw size={16} /> {t("Retake", "Ulitin")}
             </button>
             <PrimaryButton tone="gold" className="flex-1" onClick={() => onDone(shot)}>
-              Use photo
+              {t("Use photo", "Gamitin")}
             </PrimaryButton>
           </div>
         ) : (
           <div className="flex justify-center">
             <button
               type="button"
-              aria-label="Take photo"
+              aria-label={t("Take photo", "Kumuha ng larawan")}
               disabled={cam.state === "starting"}
               onClick={() => setShot(cam.capture(stamp(), `● ${label} · LIVE`))}
               className="grid h-[76px] w-[76px] place-items-center rounded-full border-[3px] border-gold transition active:scale-95 disabled:opacity-35"

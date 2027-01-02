@@ -41,6 +41,7 @@ import {
   type CoreRole,
   type CoreWorker,
 } from "../data";
+import { translateCoreRole, translateLiveStatus, translateRequestCategory, translateRequestKind, useLang } from "../i18n";
 import { usePhoto, useStore } from "../store";
 import {
   Avatar,
@@ -69,6 +70,7 @@ export function CoreOverview({
   onNavigate: (tab: "workers" | "tracking" | "requests" | "reports") => void;
 }) {
   const { core, ceo, settings } = useStore();
+  const { t } = useLang();
   const today = todayKey();
   const now = useNow(30000);
   const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -104,21 +106,23 @@ export function CoreOverview({
 
   return (
     <>
-      <PageTitle kicker={`ARC-CORE · ${settings.companyName}`} title="Office & OJT Overview" showMobileLogo />
+      <PageTitle kicker={`ARC-CORE · ${settings.companyName}`} title={t("Office & OJT Overview", "Buod ng Opisina at OJT")} showMobileLogo />
 
       {ceoWorker && (
         <Card dark className="mb-4 flex flex-wrap items-center justify-between gap-4 border-0 p-5">
           <div className="flex min-w-0 items-center gap-3.5">
             <Avatar name={ceoWorker.name} role="executive" size={50} photo={ceoPhoto || ceoWorker.avatarPhoto} />
             <div className="min-w-0">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">Executive Office Shift</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
+                {t("Executive Office Shift", "Shift sa Opisina ng CEO")}
+              </p>
               <p className="truncate text-[17px] font-semibold">{ceoWorker.name}</p>
               <p className="text-[12px] text-on-hero/70">
                 {ceoRec
                   ? ceoRec.timeOut != null
-                    ? `Shift completed · ${fmtTime(ceoRec.timeIn)} – ${fmtTime(ceoRec.timeOut)}`
-                    : `Clocked in at ${fmtTime(ceoRec.timeIn)} · ${fmtHours(coreWorkedMinutes(ceoRec, nowMins))} active`
-                  : "Not clocked in yet today"}
+                    ? `${t("Shift completed", "Tapos na ang shift")} · ${fmtTime(ceoRec.timeIn)} – ${fmtTime(ceoRec.timeOut)}`
+                    : `${t("Clocked in at", "Nag-time in noong")} ${fmtTime(ceoRec.timeIn)} · ${fmtHours(coreWorkedMinutes(ceoRec, nowMins))} ${t("active", "aktibo")}`
+                  : t("Not clocked in yet today", "Hindi pa naka-time in ngayon")}
               </p>
             </div>
           </div>
@@ -128,7 +132,7 @@ export function CoreOverview({
               onClick={() => setCeoClockAction("in")}
               className="rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent transition hover:brightness-105"
             >
-              Clock in as CEO
+              {t("Clock in as CEO", "Mag-time in bilang CEO")}
             </button>
           ) : ceoRec.timeOut == null ? (
             <button
@@ -136,43 +140,45 @@ export function CoreOverview({
               onClick={() => setCeoClockAction("out")}
               className="rounded-full bg-on-hero/15 px-4 py-2.5 text-[13px] font-semibold text-on-hero transition hover:bg-on-hero/25"
             >
-              Clock out
+              {t("Clock out", "Mag-time out")}
             </button>
           ) : (
-            <span className="rounded-full bg-gold/20 px-3 py-1.5 font-mono text-[11px] font-semibold text-gold">Shift Done</span>
+            <span className="rounded-full bg-gold/20 px-3 py-1.5 font-mono text-[11px] font-semibold text-gold">
+              {t("Shift Done", "Tapos na")}
+            </span>
           )}
         </Card>
       )}
 
       <div className="grid gap-3 md:grid-cols-[1.2fr_1fr]">
         <Card className="flex items-center gap-5 p-5">
-          <Ring value={stats.pct} size={96} stroke={9} label="present" />
+          <Ring value={stats.pct} size={96} stroke={9} label={t("present", "pumasok")} />
           <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5 text-[12px]">
             <div>
-              <p className="text-muted">On time now</p>
+              <p className="text-muted">{t("On time now", "Nasa oras ngayon")}</p>
               <p className="font-mono text-[20px] font-semibold text-gold-ink">{stats.onTime}</p>
             </div>
             <div>
-              <p className="text-muted">Late now</p>
+              <p className="text-muted">{t("Late now", "Huli / Late ngayon")}</p>
               <p className="font-mono text-[20px] font-semibold text-clay-ink">{stats.late}</p>
             </div>
             <div>
-              <p className="text-muted">Clocked out</p>
+              <p className="text-muted">{t("Clocked out", "Naka-time out")}</p>
               <p className="font-mono text-[20px] font-semibold text-mauve-ink">{stats.out}</p>
             </div>
             <div>
-              <p className="text-muted">Not in / leave</p>
+              <p className="text-muted">{t("Not in / leave", "Wala pa / leave")}</p>
               <p className="font-mono text-[20px] font-semibold">{stats.notIn + stats.leave}</p>
             </div>
           </div>
         </Card>
 
         <div className="grid grid-cols-2 gap-3">
-          <Stat label="Office roster" value={workers.length} sub={`${workers.filter((w) => w.role === "ojt").length} OJT trainees`} />
+          <Stat label={t("Office roster", "Tauhan sa opisina")} value={workers.length} sub={`${workers.filter((w) => w.role === "ojt").length} ${t("OJT trainees", "OJT trainee")}`} />
           <Stat
-            label="Pending requests"
+            label={t("Pending requests", "Nakabinbing request")}
             value={pendingReqs.length}
-            sub="Leave, late & absence"
+            sub={t("Leave, late & absence", "Leave, late at pagliban")}
             tone={pendingReqs.length > 0 ? "clay" : "gold"}
           />
           <button
@@ -180,7 +186,7 @@ export function CoreOverview({
             onClick={() => onNavigate("workers")}
             className="flex items-center justify-between rounded-[22px] bg-surface px-4 py-3 text-left ring-1 ring-line transition hover:bg-fg/[0.03]"
           >
-            <span className="text-[13px] font-semibold">Directory</span>
+            <span className="text-[13px] font-semibold">{t("Directory", "Direktoryo")}</span>
             <ChevronRight size={16} className="text-fg/40" />
           </button>
           <button
@@ -188,7 +194,7 @@ export function CoreOverview({
             onClick={() => onNavigate("reports")}
             className="flex items-center justify-between rounded-[22px] bg-surface px-4 py-3 text-left ring-1 ring-line transition hover:bg-fg/[0.03]"
           >
-            <span className="text-[13px] font-semibold">Reports</span>
+            <span className="text-[13px] font-semibold">{t("Reports", "Mga Ulat")}</span>
             <ChevronRight size={16} className="text-fg/40" />
           </button>
         </div>
@@ -197,14 +203,14 @@ export function CoreOverview({
       <SectionTitle
         action={
           <button type="button" onClick={() => onNavigate("tracking")} className="text-[12px] font-semibold text-gold-ink">
-            Full tracker ›
+            {t("Full tracker", "Buong talaan")} ›
           </button>
         }
       >
-        Today&apos;s Verified Check-ins
+        {t("Today's Verified Check-ins", "Mga Check-in Ngayon")}
       </SectionTitle>
       {todayRecs.length === 0 ? (
-        <Empty icon={UserCheck}>No office clock-ins recorded today yet.</Empty>
+        <Empty icon={UserCheck}>{t("No office clock-ins recorded today yet.", "Wala pang nag-time in sa opisina ngayong araw.")}</Empty>
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2">
           {todayRecs
@@ -224,7 +230,7 @@ export function CoreOverview({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold">{w.name}</p>
                     <p className="truncate text-[12px] text-muted">
-                      {fmtTime(r.timeIn)} {r.timeOut != null ? `– ${fmtTime(r.timeOut)}` : "· active"}
+                      {fmtTime(r.timeIn)} {r.timeOut != null ? `– ${fmtTime(r.timeOut)}` : `· ${t("active", "aktibo")}`}
                       {r.faceScore != null ? ` · ${r.faceScore.toFixed(0)}% Face ID` : ""}
                     </p>
                   </div>
@@ -254,6 +260,7 @@ export function CoreOverview({
 
 export function CoreWorkersTab() {
   const { core } = useStore();
+  const { lang, t } = useLang();
   const [q, setQ] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | CoreRole>("all");
   const [detail, setDetail] = useState<CoreWorker | null>(null);
@@ -272,8 +279,8 @@ export function CoreWorkersTab() {
   return (
     <>
       <PageTitle
-        kicker={`ARC-CORE · ${core.workers.length} personnel`}
-        title="Office & OJT Directory"
+        kicker={`ARC-CORE · ${core.workers.length} ${t("personnel", "tauhan")}`}
+        title={t("Office & OJT Directory", "Direktoryo ng Opisina at OJT")}
         showMobileLogo
         action={
           <button
@@ -281,7 +288,7 @@ export function CoreWorkersTab() {
             onClick={() => setEditing("new")}
             className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent shadow-sm transition hover:brightness-105"
           >
-            <Plus size={16} /> Add worker
+            <Plus size={16} /> {t("Add worker", "Magdagdag ng tauhan")}
           </button>
         }
       />
@@ -291,7 +298,7 @@ export function CoreWorkersTab() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search name, role, department or ID…"
+          placeholder={t("Search name, role, department or ID…", "Maghanap ng pangalan, posisyon, departamento o ID…")}
           className="w-full bg-transparent px-3 py-3 text-[14px] text-fg placeholder:text-fg/45 focus:outline-none"
         />
       </div>
@@ -302,7 +309,7 @@ export function CoreWorkersTab() {
           onClick={() => setRoleFilter("all")}
           className={cx("shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold", roleFilter === "all" ? "bg-hero text-on-hero" : "bg-surface text-muted ring-1 ring-line")}
         >
-          All ({core.workers.length})
+          {t("All", "Lahat")} ({core.workers.length})
         </button>
         {CORE_ROLES.map((r) => (
           <button
@@ -311,7 +318,7 @@ export function CoreWorkersTab() {
             onClick={() => setRoleFilter(r)}
             className={cx("shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold", roleFilter === r ? "bg-hero text-on-hero" : "bg-surface text-muted ring-1 ring-line")}
           >
-            {ROLE_META[r].short} ({core.workers.filter((w) => w.role === r).length})
+            {translateCoreRole(r, lang, true)} ({core.workers.filter((w) => w.role === r).length})
           </button>
         ))}
       </div>
@@ -335,10 +342,10 @@ export function CoreWorkersTab() {
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted">
                     <span className="inline-flex items-center gap-1">
-                      <span className={cx("h-2 w-2 rounded-full", st.dot)} /> {st.label}
+                      <span className={cx("h-2 w-2 rounded-full", st.dot)} /> {translateLiveStatus(st.label, lang)}
                     </span>
                     <span className={enrolled ? "text-gold-ink" : "text-clay-ink"}>
-                      {enrolled ? "3D Face ID" : "Needs Face ID"}
+                      {enrolled ? "3D Face ID" : t("Needs Face ID", "Kailangan ng Face ID")}
                     </span>
                   </p>
                 </div>
@@ -346,7 +353,7 @@ export function CoreWorkersTab() {
               <button
                 type="button"
                 onClick={() => setBadgeWorker(w)}
-                aria-label="QR badge"
+                aria-label={t("QR badge", "QR badge")}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-fg/[0.06] text-fg/75 hover:bg-fg/10"
               >
                 <QrCode size={16} />
@@ -355,7 +362,7 @@ export function CoreWorkersTab() {
           );
         })}
       </div>
-      {list.length === 0 && <Empty icon={Users}>No matching ARC-CORE personnel.</Empty>}
+      {list.length === 0 && <Empty icon={Users}>{t("No matching ARC-CORE personnel.", "Walang tumugmang tauhan sa ARC-CORE.")}</Empty>}
 
       {detail && (
         <CoreWorkerDetail
@@ -399,6 +406,7 @@ function CoreWorkerDetail({
   onBadge: () => void;
 }) {
   const { core, settings, call } = useStore();
+  const { t } = useLang();
   const [enrolling, setEnrolling] = useState(false);
   const [inspectRec, setInspectRec] = useState<CoreAttendance | null>(null);
   const liveWorker = core.workers.find((w) => w.id === worker.id) ?? worker;
@@ -411,7 +419,7 @@ function CoreWorkerDetail({
 
   return (
     <>
-      <Sheet title="Worker Profile" onClose={onClose} maxWidth="sm:max-w-lg">
+      <Sheet title={t("Worker Profile", "Profile ng Tauhan")} onClose={onClose} maxWidth="sm:max-w-lg">
         <div className="flex items-start gap-3.5">
           <Avatar name={liveWorker.name} role={liveWorker.role} size={58} photo={liveWorker.avatarPhoto} />
           <div className="min-w-0 flex-1">
@@ -434,7 +442,7 @@ function CoreWorkerDetail({
             onClick={onEdit}
             className="flex items-center gap-1.5 rounded-full bg-fg/[0.07] px-3.5 py-2 text-[12px] font-semibold hover:bg-fg/12"
           >
-            <Pencil size={13} /> Edit
+            <Pencil size={13} /> {t("Edit", "I-edit")}
           </button>
           <button
             type="button"
@@ -448,7 +456,7 @@ function CoreWorkerDetail({
             onClick={() => setEnrolling(true)}
             className="flex items-center gap-1.5 rounded-full bg-gold px-3.5 py-2 text-[12px] font-semibold text-on-accent hover:brightness-105"
           >
-            <ScanFace size={13} /> {hasEnrolledBiometrics(liveWorker) ? "Update Face ID" : "Enroll Face ID"}
+            <ScanFace size={13} /> {hasEnrolledBiometrics(liveWorker) ? t("Update Face ID", "I-update ang Face ID") : t("Enroll Face ID", "I-enroll ang Face ID")}
           </button>
         </div>
 
@@ -465,20 +473,21 @@ function CoreWorkerDetail({
           )}
           {liveWorker.role === "ojt" && (
             <p className="flex items-center gap-2 text-fg">
-              <BookOpen size={13} /> {liveWorker.school || "OJT"} · {fmtHours(summary.minutes)} logged of {liveWorker.requiredHours || settings.ojtRequiredHours}h
+              <BookOpen size={13} /> {liveWorker.school || "OJT"} · {fmtHours(summary.minutes)}{" "}
+              {t("logged of", "naitala sa")} {liveWorker.requiredHours || settings.ojtRequiredHours}h
             </p>
           )}
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <Stat label="Punctuality" value={`${Math.round(summary.punctuality)}%`} />
-          <Stat label="On time / Late" value={`${summary.onTime}/${summary.late}`} />
-          <Stat label="Hours logged" value={fmtHours(summary.minutes)} />
+          <Stat label={t("Punctuality", "Nasa Oras")} value={`${Math.round(summary.punctuality)}%`} />
+          <Stat label={t("On time / Late", "Oras / Huli")} value={`${summary.onTime}/${summary.late}`} />
+          <Stat label={t("Hours logged", "Naitalang oras")} value={fmtHours(summary.minutes)} />
         </div>
 
-        <SectionTitle>Recent Attendance</SectionTitle>
+        <SectionTitle>{t("Recent Attendance", "Kamakailang Attendance")}</SectionTitle>
         {recs.length === 0 ? (
-          <Empty>No attendance recorded yet.</Empty>
+          <Empty>{t("No attendance recorded yet.", "Wala pang naitalang attendance.")}</Empty>
         ) : (
           <div className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
             {recs.slice(0, 8).map((r) => (
@@ -502,7 +511,7 @@ function CoreWorkerDetail({
 
         {journals.length > 0 && (
           <>
-            <SectionTitle>Recent Shift Journals</SectionTitle>
+            <SectionTitle>{t("Recent Shift Journals", "Kamakailang Journal")}</SectionTitle>
             <div className="space-y-2">
               {journals.slice(0, 3).map((j) => (
                 <div key={j.id} className="rounded-2xl bg-surface p-3 text-[12px] ring-1 ring-line">
@@ -550,6 +559,7 @@ function CoreWorkerForm({
   onClose: () => void;
 }) {
   const { settings, core, call } = useStore();
+  const { lang, t } = useLang();
   const nextNo = () => {
     const nums = core.workers.map((w) => Number(w.employeeNo.split("-")[1] || 0));
     const max = Math.max(400, ...nums);
@@ -583,7 +593,7 @@ function CoreWorkerForm({
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   const save = async () => {
-    if (f.name.trim().length < 2) return setError("Enter full name.");
+    if (f.name.trim().length < 2) return setError(t("Enter full name.", "Ilagay ang buong pangalan."));
     setBusy(true);
     setError("");
     try {
@@ -603,7 +613,7 @@ function CoreWorkerForm({
         onCreated?.(res.worker);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save worker");
+      setError(err instanceof Error ? err.message : t("Could not save worker", "Hindi ma-save ang empleyado"));
     } finally {
       setBusy(false);
     }
@@ -612,21 +622,25 @@ function CoreWorkerForm({
   return (
     <>
       <Sheet
-        title={initial ? "Edit Office / OJT Worker" : "Add Office / OJT Worker"}
+        title={initial ? t("Edit Office / OJT Worker", "I-edit ang Empleyado / OJT") : t("Add Office / OJT Worker", "Magdagdag ng Empleyado / OJT")}
         onClose={onClose}
         footer={
           <PrimaryButton tone="gold" disabled={busy} onClick={save}>
-            {busy ? "Saving…" : initial ? "Save changes" : "Add worker & open QR badge"}
+            {busy
+              ? t("Saving…", "Sine-save…")
+              : initial
+                ? t("Save changes", "I-save ang pagbabago")
+                : t("Add worker & open QR badge", "Idagdag at buksan ang QR badge")}
           </PrimaryButton>
         }
       >
         <div className="space-y-3.5">
           {error && <p className="rounded-2xl bg-clay/15 px-3.5 py-2.5 text-[12px] text-clay-ink">{error}</p>}
-          <Field label="Full name">
-            <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Clara Mendoza" className={inputCls} />
+          <Field label={t("Full name", "Buong pangalan")}>
+            <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("e.g. Clara Mendoza", "hal. Clara Mendoza")} className={inputCls} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Role classification">
+            <Field label={t("Role classification", "Uri ng tungkulin")}>
               <select
                 value={f.role}
                 onChange={(e) => {
@@ -641,45 +655,45 @@ function CoreWorkerForm({
               >
                 {CORE_ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {ROLE_META[r].label}
+                    {translateCoreRole(r, lang)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Employee ID">
+            <Field label={t("Employee ID", "Employee ID")}>
               <input value={f.employeeNo} onChange={(e) => set("employeeNo", e.target.value.toUpperCase())} className={cx(inputCls, "font-mono")} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Position">
-              <input value={f.position} onChange={(e) => set("position", e.target.value)} placeholder="e.g. Product Designer" className={inputCls} />
+            <Field label={t("Position", "Posisyon")}>
+              <input value={f.position} onChange={(e) => set("position", e.target.value)} placeholder={t("e.g. Product Designer", "hal. Product Designer")} className={inputCls} />
             </Field>
-            <Field label="Department">
+            <Field label={t("Department", "Departamento")}>
               <input value={f.department} onChange={(e) => set("department", e.target.value)} className={inputCls} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Work email">
+            <Field label={t("Work email", "Email sa trabaho")}>
               <input value={f.email} onChange={(e) => set("email", e.target.value)} placeholder={`name@${settings.emailDomain}`} className={inputCls} />
             </Field>
-            <Field label="Phone">
+            <Field label={t("Phone", "Telepono")}>
               <input value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+63 917 000 0000" className={inputCls} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Shift start">
+            <Field label={t("Shift start", "Simula ng shift")}>
               <input type="time" value={toHHMM(f.shiftStart)} onChange={(e) => set("shiftStart", fromHHMM(e.target.value))} className={inputCls} />
             </Field>
-            <Field label="Shift end">
+            <Field label={t("Shift end", "Tapos ng shift")}>
               <input type="time" value={toHHMM(f.shiftEnd)} onChange={(e) => set("shiftEnd", fromHHMM(e.target.value))} className={inputCls} />
             </Field>
           </div>
           {f.role === "ojt" && (
             <div className="grid grid-cols-2 gap-3">
-              <Field label="School / University">
-                <input value={f.school} onChange={(e) => set("school", e.target.value)} placeholder="e.g. UP Diliman" className={inputCls} />
+              <Field label={t("School / University", "Paaralan / Unibersidad")}>
+                <input value={f.school} onChange={(e) => set("school", e.target.value)} placeholder={t("e.g. UP Diliman", "hal. UP Diliman")} className={inputCls} />
               </Field>
-              <Field label="Required OJT hours">
+              <Field label={t("Required OJT hours", "Kailangang oras sa OJT")}>
                 <input
                   type="number"
                   min={1}
@@ -702,28 +716,33 @@ function CoreWorkerForm({
               )}
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-medium">
-                  {f.faceDescriptor ? `3D Face ID Enrolled (${f.faceDescriptors?.length ?? 1} samples)` : "Enroll 3D Face ID"}
+                  {f.faceDescriptor
+                    ? t(
+                        `3D Face ID Enrolled (${f.faceDescriptors?.length ?? 1} samples)`,
+                        `Naka-enroll ang 3D Face ID (${f.faceDescriptors?.length ?? 1} sample)`,
+                      )
+                    : t("Enroll 3D Face ID", "I-enroll ang 3D Face ID")}
                 </p>
-                <p className="text-[11px] text-muted">Recommended for biometric clock-in</p>
+                <p className="text-[11px] text-muted">{t("Recommended for biometric clock-in", "Inirerekomenda para sa biometric time in")}</p>
               </div>
             </div>
             <button type="button" onClick={() => setEnrollingFace(true)} className="shrink-0 rounded-full bg-hero px-3 py-1.5 text-[12px] font-medium text-on-hero">
-              {f.faceDescriptor ? "Re-enroll" : "Enroll"}
+              {f.faceDescriptor ? t("Re-enroll", "I-enroll ulit") : t("Enroll", "I-enroll")}
             </button>
           </div>
 
           {initial && !confirmDelete && (
             <button type="button" onClick={() => setConfirmDelete(true)} className="flex items-center gap-1.5 text-[12px] font-semibold text-absent-ink">
-              <Trash2 size={13} /> Remove worker
+              <Trash2 size={13} /> {t("Remove worker", "Alisin ang empleyado")}
             </button>
           )}
           {initial && confirmDelete && (
             <div className="rounded-2xl bg-absent/12 p-3.5 text-[12px]">
-              <p className="font-semibold text-absent-ink">Remove {initial.name}?</p>
-              <p className="mt-0.5 text-fg/75">Their profile and CORE records will be deleted.</p>
+              <p className="font-semibold text-absent-ink">{t(`Remove ${initial.name}?`, `Alisin si ${initial.name}?`)}</p>
+              <p className="mt-0.5 text-fg/75">{t("Their profile and CORE records will be deleted.", "Mabubura ang kanilang profile at mga tala sa CORE.")}</p>
               <div className="mt-2.5 flex gap-2">
                 <button type="button" onClick={() => setConfirmDelete(false)} className="flex-1 rounded-full bg-surface py-2 font-medium ring-1 ring-line">
-                  Cancel
+                  {t("Cancel", "Kanselahin")}
                 </button>
                 <button
                   type="button"
@@ -733,7 +752,7 @@ function CoreWorkerForm({
                   }}
                   className="flex-1 rounded-full bg-absent py-2 font-semibold text-on-hero"
                 >
-                  Remove
+                  {t("Remove", "Alisin")}
                 </button>
               </div>
             </div>
@@ -743,7 +762,7 @@ function CoreWorkerForm({
 
       {enrollingFace && (
         <FaceEnrollModal
-          personName={f.name || "Office Worker"}
+          personName={f.name || t("Office Worker", "Empleyado sa Opisina")}
           hasExisting={Boolean(f.faceDescriptor)}
           canReset
           allowPhotoUpload
@@ -762,6 +781,7 @@ function CoreWorkerForm({
 
 export function CoreTrackingTab() {
   const { core, ceo } = useStore();
+  const { lang, t } = useLang();
   const [date, setDate] = useState(todayKey());
   const [q, setQ] = useState("");
   const [inspect, setInspect] = useState<{ rec: CoreAttendance; worker: CoreWorker } | null>(null);
@@ -777,7 +797,11 @@ export function CoreTrackingTab() {
 
   return (
     <>
-      <PageTitle kicker="ARC-CORE · Daily audit log" title="Office Attendance Tracker" showMobileLogo />
+      <PageTitle
+        kicker={t("ARC-CORE · Daily audit log", "ARC-CORE · Talaan ng araw-araw")}
+        title={t("Office Attendance Tracker", "Tagasubaybay ng Pagpasok sa Opisina")}
+        showMobileLogo
+      />
 
       <div className="flex flex-wrap gap-2.5">
         <div className="relative flex min-w-[200px] flex-1 items-center rounded-2xl bg-surface px-3.5 ring-1 ring-line">
@@ -785,7 +809,7 @@ export function CoreTrackingTab() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Filter by name or ID…"
+            placeholder={t("Filter by name or ID…", "Hanapin gamit ang pangalan o ID…")}
             className="w-full bg-transparent px-3 py-2.5 text-[14px] text-fg focus:outline-none"
           />
         </div>
@@ -818,10 +842,10 @@ export function CoreTrackingTab() {
                   <span className="font-mono">{w.employeeNo}</span> ·{" "}
                   {rec
                     ? `${fmtTime(rec.timeIn)} – ${fmtTime(rec.timeOut)}${rec.faceScore != null ? ` · ${rec.faceScore.toFixed(0)}% Face ID` : ""}`
-                    : st.label}
+                    : translateLiveStatus(st.label, lang)}
                 </p>
               </div>
-              {rec ? <StatusChip status={rec.status} /> : <span className="text-[11px] text-muted">No record</span>}
+              {rec ? <StatusChip status={rec.status} /> : <span className="text-[11px] text-muted">{t("No record", "Walang tala")}</span>}
             </button>
           );
         })}
@@ -841,8 +865,9 @@ export function CoreProofSheet({
   worker: CoreWorker;
   onClose: () => void;
 }) {
+  const { t } = useLang();
   return (
-    <Sheet title="Office Verification Proof" onClose={onClose} maxWidth="sm:max-w-lg">
+    <Sheet title={t("Office Verification Proof", "Patunay ng Beripikasyon sa Opisina")} onClose={onClose} maxWidth="sm:max-w-lg">
       <div className="flex items-center gap-3">
         <Avatar name={worker.name} role={worker.role} size={46} photo={worker.avatarPhoto} />
         <div>
@@ -854,13 +879,13 @@ export function CoreProofSheet({
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <ProofPhoto id={rec.facePhotoId || rec.facePhoto} alt="Face verification" label="Face ID" className="aspect-[3/4] rounded-2xl" />
-        <ProofPhoto id={rec.sitePhotoId || rec.sitePhoto} alt="Arrival capture" label="Arrival" className="aspect-[3/4] rounded-2xl" />
+        <ProofPhoto id={rec.facePhotoId || rec.facePhoto} alt={t("Face verification", "Beripikasyon sa mukha")} label="Face ID" className="aspect-[3/4] rounded-2xl" />
+        <ProofPhoto id={rec.sitePhotoId || rec.sitePhoto} alt={t("Arrival capture", "Kuha sa pagdating")} label={t("Arrival", "Pagdating")} className="aspect-[3/4] rounded-2xl" />
       </div>
 
       {(rec.sitePhotoOutId || rec.sitePhotoOut) && (
         <div className="mt-2.5">
-          <ProofPhoto id={rec.sitePhotoOutId || rec.sitePhotoOut} alt="Checkout capture" label="Checkout" className="aspect-[4/3] rounded-2xl" />
+          <ProofPhoto id={rec.sitePhotoOutId || rec.sitePhotoOut} alt={t("Checkout capture", "Kuha sa pag-alis")} label={t("Checkout", "Pag-alis")} className="aspect-[4/3] rounded-2xl" />
         </div>
       )}
 
@@ -880,8 +905,8 @@ export function CoreProofSheet({
         <p className="flex items-center gap-2 text-muted">
           {rec.captureMode === "fallback" ? <ShieldAlert size={13} className="text-clay-ink" /> : <ShieldCheck size={13} className="text-gold-ink" />}
           {rec.captureMode === "fallback"
-            ? "Audit fallback capture"
-            : `Live verified${rec.faceScore != null ? ` (${rec.faceScore.toFixed(1)}% Face ID)` : ""}${rec.livenessVerified ? " · 3D Liveness" : ""}`}
+            ? t("Audit fallback capture", "Audit fallback na kuha")
+            : `${t("Live verified", "Live na na-verify")}${rec.faceScore != null ? ` (${rec.faceScore.toFixed(1)}% Face ID)` : ""}${rec.livenessVerified ? " · 3D Liveness" : ""}`}
         </p>
       </div>
     </Sheet>
@@ -890,6 +915,7 @@ export function CoreProofSheet({
 
 export function CoreRequestsList({ onlyPending }: { onlyPending: boolean }) {
   const { core, call } = useStore();
+  const { lang, t } = useLang();
   const [busyId, setBusyId] = useState("");
   const list = useMemo(
     () =>
@@ -900,7 +926,13 @@ export function CoreRequestsList({ onlyPending }: { onlyPending: boolean }) {
   );
 
   if (list.length === 0) {
-    return <Empty icon={CalendarClock}>{onlyPending ? "No pending ARC-CORE requests." : "No office leave or late requests yet."}</Empty>;
+    return (
+      <Empty icon={CalendarClock}>
+        {onlyPending
+          ? t("No pending ARC-CORE requests.", "Walang nakabinbing request sa ARC-CORE.")
+          : t("No office leave or late requests yet.", "Wala pang leave o late request sa opisina.")}
+      </Empty>
+    );
   }
 
   return (
@@ -913,11 +945,11 @@ export function CoreRequestsList({ onlyPending }: { onlyPending: boolean }) {
               <Avatar name={w?.name ?? "?"} role={w?.role} size={40} photo={w?.avatarPhoto} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate text-[14px] font-semibold">{w?.name ?? "Worker"}</p>
+                  <p className="truncate text-[14px] font-semibold">{w?.name ?? t("Worker", "Empleyado")}</p>
                   <RequestChip status={r.status} />
                 </div>
                 <p className="text-[12px] text-muted">
-                  {r.kind.toUpperCase()} · {r.category} · {fmtDate(r.from)}
+                  {translateRequestKind(r.kind, lang).toUpperCase()} · {translateRequestCategory(r.category, lang)} · {fmtDate(r.from)}
                   {r.to !== r.from ? ` → ${fmtDate(r.to)}` : ""}
                 </p>
                 <p className="mt-1.5 text-[13px]">{r.reason}</p>
@@ -938,7 +970,7 @@ export function CoreRequestsList({ onlyPending }: { onlyPending: boolean }) {
                     }
                   }}
                 >
-                  <X size={14} /> Decline
+                  <X size={14} /> {t("Decline", "Tanggihan")}
                 </PrimaryButton>
                 <PrimaryButton
                   tone="gold"
@@ -953,7 +985,7 @@ export function CoreRequestsList({ onlyPending }: { onlyPending: boolean }) {
                     }
                   }}
                 >
-                  <Check size={14} /> Approve
+                  <Check size={14} /> {t("Approve", "Aprubahan")}
                 </PrimaryButton>
               </div>
             )}

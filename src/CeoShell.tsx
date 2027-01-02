@@ -104,38 +104,38 @@ export function CeoShell() {
   const navConfig = (() => {
     if (ceoWorkspace === "all") {
       const items: NavItem<AllTab>[] = [
-        { key: "home", label: t("Command Center", "Command Center"), icon: LayoutDashboard },
+        { key: "home", label: t("Command Center", "Sentro ng Kontrol"), icon: LayoutDashboard },
         { key: "approvals", label: t("Approvals", "Mga Aprobasyon"), icon: ClipboardCheck, badge: totalPending || undefined },
-        { key: "settings", label: t("Settings", "Mga Setting"), icon: SettingsIcon },
+        { key: "settings", label: t("Settings", "Mga Setting"), shortLabel: t("Settings", "Setting"), icon: SettingsIcon },
       ];
       return { items, active: allTab, onSelect: (k: AllTab) => setAllTab(k) };
     }
     if (ceoWorkspace === "core") {
       const items: NavItem<CoreTab>[] = [
-        { key: "overview", label: t("CORE Home", "CORE Home"), shortLabel: "Home", icon: Building2 },
+        { key: "overview", label: t("CORE Home", "Buod · CORE"), shortLabel: t("Home", "Buod"), icon: Building2 },
         { key: "workers", label: t("Workers", "Mga Tauhan"), icon: Users },
-        { key: "tracking", label: t("Tracker", "Tracker"), icon: Activity },
-        { key: "requests", label: t("Requests", "Mga Request"), shortLabel: t("Inbox", "Inbox"), icon: CalendarClock, badge: corePending || undefined },
+        { key: "tracking", label: t("Tracker", "Tagasubaybay"), shortLabel: t("Tracker", "Talaan"), icon: Activity },
+        { key: "requests", label: t("Requests", "Mga Hiling"), shortLabel: t("Inbox", "Hiling"), icon: CalendarClock, badge: corePending || undefined },
         { key: "reports", label: t("Reports", "Mga Ulat"), icon: BarChart3 },
-        { key: "settings", label: t("Settings", "Setting"), icon: SettingsIcon },
+        { key: "settings", label: t("Settings", "Mga Setting"), shortLabel: t("Settings", "Setting"), icon: SettingsIcon },
       ];
       return { items, active: coreTab, onSelect: (k: CoreTab) => setCoreTab(k) };
     }
     const items: NavItem<VisionTab>[] = [
-      { key: "overview", label: t("VISION Home", "VISION Home"), shortLabel: "Home", icon: HardHat },
-      { key: "tracker", label: "Tracker", icon: Activity },
+      { key: "overview", label: t("VISION Home", "Buod · VISION"), shortLabel: t("Home", "Buod"), icon: HardHat },
+      { key: "tracker", label: t("Tracker", "Tagasubaybay"), shortLabel: t("Tracker", "Talaan"), icon: Activity },
       { key: "workers", label: t("Crew", "Tauhan"), icon: Users },
-      { key: "sites", label: t("Sites", "Mga Site"), icon: Building2 },
+      { key: "sites", label: t("Sites", "Mga Site"), shortLabel: t("Sites", "Site"), icon: Building2 },
       { key: "budget", label: t("Budget & BOM", "Badyet at BOM"), shortLabel: t("Budget", "Badyet"), icon: Receipt, badge: budgetAlerts.length || undefined },
-      { key: "requests", label: t("Requests", "Mga Request"), shortLabel: "Inbox", icon: CalendarClock, badge: visionPending || undefined },
-      { key: "payroll", label: "Payroll", icon: Wallet },
-      { key: "settings", label: t("Settings", "Setting"), icon: SettingsIcon },
+      { key: "requests", label: t("Requests", "Mga Hiling"), shortLabel: t("Inbox", "Hiling"), icon: CalendarClock, badge: visionPending || undefined },
+      { key: "payroll", label: t("Payroll", "Pasahod"), icon: Wallet },
+      { key: "settings", label: t("Settings", "Mga Setting"), shortLabel: t("Settings", "Setting"), icon: SettingsIcon },
     ];
     return { items, active: visionTab, onSelect: (k: VisionTab) => setVisionTab(k) };
   })();
 
   const SwitcherPill = (
-    <div className="grid grid-cols-3 gap-1 rounded-2xl bg-fg/[0.06] p-1">
+    <div className="grid w-full grid-cols-3 gap-1 rounded-2xl border border-line/60 bg-fg/[0.06] p-1 lg:inline-grid lg:w-auto">
       {(
         [
           { k: "all", label: t("All", "Lahat") },
@@ -150,7 +150,7 @@ export function CeoShell() {
             type="button"
             onClick={() => setCeoWorkspace(item.k)}
             className={cx(
-              "rounded-xl py-1.5 font-mono text-[11px] font-semibold transition",
+              "whitespace-nowrap rounded-xl px-3.5 py-1.5 font-mono text-[12px] font-semibold transition",
               active ? "bg-hero text-gold shadow-sm" : "text-fg/70 hover:text-fg",
             )}
           >
@@ -167,8 +167,8 @@ export function CeoShell() {
         appName={settings.appName}
         companyName={settings.companyName}
         user={{
-          name: ceo?.name ?? "Executive",
-          subtitle: ceo?.position ?? "Administrator",
+          name: ceo?.name ?? t("Executive", "Ehekutibo"),
+          subtitle: ceo?.position ?? t("Administrator", "Tagapamahala"),
           kind: "ceo",
           photo: ceo?.avatarPhoto,
         }}
@@ -183,9 +183,9 @@ export function CeoShell() {
             <button
               type="button"
               onClick={() => setCeoBadgeOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-fg/[0.06] px-3 py-2 text-[12px] font-medium text-fg/80 hover:bg-fg/10"
+              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-bg/85 px-3 text-[12.5px] font-semibold text-fg/85 transition hover:bg-fg/[0.08]"
             >
-              <QrCode size={14} className="text-gold-ink" /> CEO QR ID Badge
+              <QrCode size={14} className="shrink-0 text-gold-ink" /> {t("CEO QR ID Badge", "QR ID Badge ng CEO")}
             </button>
           ) : undefined
         }
@@ -264,7 +264,7 @@ function CombinedHome({
     <>
       <PageTitle
         kicker={`${t("Single Sign-On", "Isang Sign-In")} · ${settings.companyName}`}
-        title={t("Executive Command Center", "Executive Command Center")}
+        title={t("Executive Command Center", "Sentro ng Kontrol ng Ehekutibo")}
         showMobileLogo
       />
 
@@ -307,7 +307,7 @@ function CombinedHome({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label={t("CORE Today", "CORE Ngayon")} value={coreTodayRecs.length} sub={t(`of ${core.workers.length} office & OJT`, `sa ${core.workers.length} opisina at OJT`)} tone="gold" />
         <Stat label={t("VISION Today", "VISION Ngayon")} value={visionTodayRecs.length} sub={t(`across ${visionSupervisors.length} field sites`, `sa ${visionSupervisors.length} na site`)} tone="gold" />
-        <Stat label={t("Week Payroll", "Lingguhang Payroll")} value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} />
+        <Stat label={t("Week Payroll", "Lingguhang Pasahod")} value={fmtMoney(weeklyNet, cur, 0)} sub={weekLabel(weekEnd)} />
         <button type="button" onClick={onOpenApprovals} className="text-left">
           <Stat
             label={t("Approvals", "Mga Aprobasyon")}
@@ -353,7 +353,7 @@ function CombinedHome({
                 {visionSupervisors.length} {t("sites", "site")} · {visionWorkers.length} {t("crew", "tauhan")}
               </span>
             </div>
-            <h3 className="mt-3 text-[20px] font-bold">{t("Sites, Overtime & Payroll", "Mga Site, Overtime at Payroll")}</h3>
+            <h3 className="mt-3 text-[20px] font-bold">{t("Sites, Overtime & Payroll", "Mga Site, Overtime at Pasahod")}</h3>
             <p className="mt-1 text-[13.5px] text-muted">
               {visionOtPending} OT · {visionFinPending} {t("finance pending", "nakabinbing bale/loan")} · {fmtMoney(weeklyNet, cur, 0)}{" "}
               {t("net payroll this week.", "kabuuang sahod ngayong linggo.")}
@@ -367,7 +367,7 @@ function CombinedHome({
               {t("Budget & BOM", "Badyet at BOM")}
             </button>
             <button type="button" onClick={() => onJumpVision("payroll")} className="min-h-[46px] rounded-2xl border border-line bg-fg/[0.06] px-4 text-[13.5px] font-semibold hover:bg-fg/10">
-              {t("Payroll Sheet", "Payroll")}
+              {t("Payroll Sheet", "Pasahod")}
             </button>
           </div>
         </Card>
@@ -415,8 +415,8 @@ function UnifiedApprovals() {
         value={scope}
         onChange={setScope}
         options={[
-          { value: "core", label: t("CORE Leave/Late", "CORE Leave/Late"), badge: cCore || undefined },
-          { value: "overtime", label: "VISION OT", badge: cOt || undefined },
+          { value: "core", label: t("CORE Leave/Late", "CORE Leave/Huli"), badge: cCore || undefined },
+          { value: "overtime", label: t("VISION OT", "VISION OT"), badge: cOt || undefined },
           { value: "cash-advance", label: t("Cash Advance", "Bale"), badge: cCa || undefined },
           { value: "loan", label: t("Loans", "Pautang"), badge: cLoan || undefined },
         ]}
@@ -551,10 +551,15 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
     setOrgErr("");
     try {
       await call("/api/settings", "PUT", { settings: orgForm, ceoProfile: ceoForm });
-      setOrgSaved("All organization, policy & biometric settings saved.");
+      setOrgSaved(
+        t(
+          "All organization, policy & biometric settings saved.",
+          "Na-save na ang lahat ng setting ng organisasyon, patakaran, at biometrics.",
+        ),
+      );
       setTimeout(() => setOrgSaved(""), 3500);
     } catch (err) {
-      setOrgErr(err instanceof Error ? err.message : "Could not save settings");
+      setOrgErr(err instanceof Error ? err.message : t("Could not save settings", "Hindi ma-save ang mga setting"));
     } finally {
       setSavingOrg(false);
     }
@@ -563,7 +568,7 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
   const handleChangePin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pinForm.newPin !== pinForm.confirmPin) {
-      setPinMsg({ ok: false, text: "New passcodes do not match." });
+      setPinMsg({ ok: false, text: t("New passcodes do not match.", "Hindi magkatugma ang bagong passcode.") });
       return;
     }
     setSavingPin(true);
@@ -571,9 +576,9 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
     try {
       await call("/api/settings", "PUT", { currentPin: pinForm.currentPin, newPin: pinForm.newPin });
       setPinForm({ currentPin: "", newPin: "", confirmPin: "" });
-      setPinMsg({ ok: true, text: "Administrator passcode updated." });
+      setPinMsg({ ok: true, text: t("Administrator passcode updated.", "Napalitan na ang passcode ng administrator.") });
     } catch (err) {
-      setPinMsg({ ok: false, text: err instanceof Error ? err.message : "Failed to update passcode" });
+      setPinMsg({ ok: false, text: err instanceof Error ? err.message : t("Failed to update passcode", "Hindi napalitan ang passcode") });
     } finally {
       setSavingPin(false);
     }
@@ -593,7 +598,7 @@ function UnifiedSettingsTab({ onShowCeoBadge }: { onShowCeoBadge: () => void }) 
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setBackupMsg("Unified backup exported.");
+      setBackupMsg(t("Unified backup exported.", "Na-export na ang backup."));
     } finally {
       setDataBusy(false);
     }

@@ -48,7 +48,7 @@ import {
   type LivenessAction,
   type LivenessProof,
 } from "../face";
-import { LanguageSelect, livenessPrompt, translateFaceHint, useLang } from "../i18n";
+import { LanguageSelect, livenessPrompt, translateFaceHint, translateWorkerRole, useLang } from "../i18n";
 import { decodeQrFromFile, decodeQrFromVideo } from "../qr";
 import { useStore } from "../store";
 import { Avatar, PrimaryButton, ProofPhoto, cx, inputCls, useNow } from "../ui";
@@ -111,6 +111,7 @@ function FlowFrame({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { t } = useLang();
   return (
     <div className="anim-fade fixed inset-0 z-50 flex flex-col bg-hero text-on-hero sm:items-center sm:justify-center sm:bg-black/70 sm:p-4 sm:backdrop-blur-sm">
       <div className="relative flex h-full w-full flex-col bg-hero sm:max-h-[94dvh] sm:max-w-[460px] sm:overflow-hidden sm:rounded-[34px] sm:shadow-2xl sm:ring-1 sm:ring-white/10">
@@ -125,7 +126,7 @@ function FlowFrame({
           <div className="flex shrink-0 items-center gap-2">
             <LanguageSelect dark compact />
             {!done && (
-              <button type="button" onClick={onClose} aria-label="Cancel" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-on-hero/10 hover:bg-on-hero/15">
+              <button type="button" onClick={onClose} aria-label={t("Cancel", "Kanselahin")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-on-hero/10 hover:bg-on-hero/15">
                 <X size={18} />
               </button>
             )}
@@ -178,7 +179,7 @@ function QrStep({
   onIdentified: (w: VisionPerson) => void;
 }) {
   const { query } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const cam = useCamera("environment");
   const fileRef = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState<VisionPerson | null>(null);
@@ -201,7 +202,14 @@ function QrStep({
     setError("");
     try {
       const { worker } = await query<{ worker: VisionPerson }>("/api/vision/badge/verify", { code: clean });
-      if (expectedId && worker.id !== expectedId) throw new Error(`That badge belongs to ${worker.name}. Scan the selected worker's badge.`);
+      if (expectedId && worker.id !== expectedId) {
+        throw new Error(
+          t(
+            `That badge belongs to ${worker.name}. Scan the selected worker's badge.`,
+            `Ang badge na iyan ay kay ${worker.name}. I-scan ang badge ng napiling worker.`,
+          ),
+        );
+      }
       const problem = validate?.(worker);
       if (problem) throw new Error(problem);
       setFound(worker);
@@ -316,7 +324,7 @@ function QrStep({
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold">{found.name}</p>
             <p className="truncate text-[12px] text-on-hero/70">
-              {found.role} · {t("3D Live Face ID next", "Sunod: 3D Live Face ID")}
+              {translateWorkerRole(found.role, lang)} · {t("3D Live Face ID next", "Sunod: 3D Live Face ID")}
             </p>
           </div>
           <ScanFace size={20} className="text-gold" />
@@ -1529,8 +1537,8 @@ export function CrewFlow({ action, worker: preset, onClose }: { action: CrewActi
                     : face.enrolledDesc
                       ? t("3D 5-sample Face ID enrolled", "Na-enroll ang 3D Face ID")
                       : face.score != null
-                        ? `${face.livenessProof?.passed ? "3D Live · " : ""}${face.score.toFixed(1)}% match`
-                        : "3D live capture"
+                        ? `${face.livenessProof?.passed ? "3D Live · " : ""}${face.score.toFixed(1)}% ${t("match", "tugma")}`
+                        : t("3D live capture", "3D live na kuha")
               }
             />
             {action === "ot-start" && <ProofTile img={photo} label={t("Before OT", "Bago mag-OT")} sub={t("Tap retake below", "Pindutin ang ulitin sa ibaba")} />}

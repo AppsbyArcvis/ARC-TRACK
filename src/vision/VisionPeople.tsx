@@ -39,6 +39,7 @@ import {
   WORKER_ROLES,
   type VisionPerson,
 } from "../data";
+import { translateLiveStatus, translateNoteTag, translateWorkerRole, useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   Avatar,
@@ -60,6 +61,7 @@ import {
 
 export function VisionWorkersTab() {
   const { visionWorkers, visionSupervisors, visionPeopleById, vision, settings } = useStore();
+  const { lang, t } = useLang();
   const [q, setQ] = useState("");
   const [siteFilter, setSiteFilter] = useState("all");
   const [detail, setDetail] = useState<VisionPerson | null>(null);
@@ -80,8 +82,8 @@ export function VisionWorkersTab() {
   return (
     <>
       <PageTitle
-        kicker={`ARC-VISION · ${visionWorkers.length} field crew`}
-        title="Field Crew Directory"
+        kicker={`ARC-VISION · ${visionWorkers.length} ${t("field crew", "tauhan sa site")}`}
+        title={t("Field Crew Directory", "Direktoryo ng mga Tauhan")}
         showMobileLogo
         action={
           <button
@@ -89,7 +91,7 @@ export function VisionWorkersTab() {
             onClick={() => setEditing("new")}
             className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent shadow-sm transition hover:brightness-105"
           >
-            <Plus size={16} /> Add crew worker
+            <Plus size={16} /> {t("Add crew worker", "Magdagdag ng tauhan")}
           </button>
         }
       />
@@ -100,7 +102,7 @@ export function VisionWorkersTab() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, trade or ID…"
+            placeholder={t("Search name, trade or ID…", "Maghanap ng pangalan, trabaho o ID…")}
             className="w-full bg-transparent px-3 py-2.5 text-[14px] text-fg focus:outline-none"
           />
         </div>
@@ -109,13 +111,13 @@ export function VisionWorkersTab() {
           onChange={(e) => setSiteFilter(e.target.value)}
           className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-fg focus:border-gold"
         >
-          <option value="all">All sites ({visionWorkers.length})</option>
+          <option value="all">{t("All sites", "Lahat ng site")} ({visionWorkers.length})</option>
           {visionSupervisors.map((s) => (
             <option key={s.id} value={s.id}>
               {s.siteName}
             </option>
           ))}
-          <option value="none">Unassigned</option>
+          <option value="none">{t("Unassigned", "Walang site")}</option>
         </select>
       </div>
 
@@ -131,22 +133,24 @@ export function VisionWorkersTab() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-semibold">{w.name}</p>
                   <p className="truncate text-[12px] text-muted">
-                    {w.role} · <span className="font-mono">{w.employeeNo}</span>
-                    {sup?.siteName ? ` · ${sup.siteName}` : " · Unassigned"}
+                    {translateWorkerRole(w.role, lang)} · <span className="font-mono">{w.employeeNo}</span>
+                    {sup?.siteName ? ` · ${sup.siteName}` : ` · ${t("Unassigned", "Walang site")}`}
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted">
                     <span className="inline-flex items-center gap-1">
-                      <span className={cx("h-2 w-2 rounded-full", LIVE_DOT[st.tone])} /> {st.label}
+                      <span className={cx("h-2 w-2 rounded-full", LIVE_DOT[st.tone])} /> {translateLiveStatus(st.label, lang)}
                     </span>
-                    <span className="font-mono">{fmtMoney(w.rate, cur, 0)}/{w.rateType === "daily" ? "d" : "wk"}</span>
-                    <span className={enrolled ? "text-gold-ink" : "text-clay-ink"}>{enrolled ? "3D Face ID" : "Needs Face ID"}</span>
+                    <span className="font-mono">{fmtMoney(w.rate, cur, 0)}/{w.rateType === "daily" ? t("d", "araw") : t("wk", "lgg")}</span>
+                    <span className={enrolled ? "text-gold-ink" : "text-clay-ink"}>
+                      {enrolled ? "3D Face ID" : t("Needs Face ID", "Kailangan ng Face ID")}
+                    </span>
                   </p>
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => setBadgePerson(w)}
-                aria-label="QR badge"
+                aria-label={t("QR badge", "QR badge")}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-fg/[0.06] text-fg/75 hover:bg-fg/10"
               >
                 <QrCode size={16} />
@@ -155,7 +159,7 @@ export function VisionWorkersTab() {
           );
         })}
       </div>
-      {list.length === 0 && <Empty icon={Users}>No matching field workers.</Empty>}
+      {list.length === 0 && <Empty icon={Users}>{t("No matching field workers.", "Walang tumugmang tauhan sa site.")}</Empty>}
 
       {detail && (
         <VisionWorkerDetail
@@ -199,6 +203,7 @@ function VisionWorkerDetail({
   onBadge: () => void;
 }) {
   const { vision, visionPeopleById, settings, call } = useStore();
+  const { lang, t } = useLang();
   const [enrolling, setEnrolling] = useState(false);
   const liveWorker = visionPeopleById.get(worker.id) ?? worker;
   const sup = liveWorker.supervisorId ? visionPeopleById.get(liveWorker.supervisorId) : undefined;
@@ -210,23 +215,23 @@ function VisionWorkerDetail({
 
   return (
     <>
-      <Sheet title="Field Worker" onClose={onClose} maxWidth="sm:max-w-lg">
+      <Sheet title={t("Field Worker", "Tauhan sa Site")} onClose={onClose} maxWidth="sm:max-w-lg">
         <div className="flex items-start gap-3.5">
           <Avatar name={liveWorker.name} kind="worker" size={58} photo={liveWorker.avatarPhoto} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[20px] font-semibold tracking-tight">{liveWorker.name}</p>
             <p className="text-[13px] text-muted">
-              {liveWorker.role} · <span className="font-mono">{liveWorker.employeeNo}</span>
+              {translateWorkerRole(liveWorker.role, lang)} · <span className="font-mono">{liveWorker.employeeNo}</span>
             </p>
             <p className="mt-0.5 text-[12px] text-muted">
-              {sup ? sup.siteName : "Unassigned"} · Shift {fmtTime(liveWorker.shiftStart)} – {fmtTime(liveWorker.shiftEnd)}
+              {sup ? sup.siteName : t("Unassigned", "Walang site")} · Shift {fmtTime(liveWorker.shiftStart)} – {fmtTime(liveWorker.shiftEnd)}
             </p>
           </div>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" onClick={onEdit} className="flex items-center gap-1.5 rounded-full bg-fg/[0.07] px-3.5 py-2 text-[12px] font-semibold hover:bg-fg/12">
-            <Pencil size={13} /> Edit
+            <Pencil size={13} /> {t("Edit", "I-edit")}
           </button>
           <button type="button" onClick={onBadge} className="flex items-center gap-1.5 rounded-full bg-fg/[0.07] px-3.5 py-2 text-[12px] font-semibold hover:bg-fg/12">
             <QrCode size={13} /> QR Badge
@@ -236,18 +241,18 @@ function VisionWorkerDetail({
             onClick={() => setEnrolling(true)}
             className="flex items-center gap-1.5 rounded-full bg-gold px-3.5 py-2 text-[12px] font-semibold text-on-accent hover:brightness-105"
           >
-            <ScanFace size={13} /> {enrolled ? "Update Face ID" : "Enroll Face ID"}
+            <ScanFace size={13} /> {enrolled ? t("Update Face ID", "I-update ang Face ID") : t("Enroll Face ID", "I-enroll ang Face ID")}
           </button>
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2">
           <Stat
-            label="Daily / Hr"
+            label={t("Daily / Hr", "Araw / Oras")}
             value={fmtMoney(dailyRateOf(liveWorker, settings.workDaysPerWeek), cur, 0)}
-            sub={`${fmtMoney(hourlyRateOf(liveWorker, settings.workDaysPerWeek), cur)}/hr`}
+            sub={`${fmtMoney(hourlyRateOf(liveWorker, settings.workDaysPerWeek), cur)}/${t("hr", "oras")}`}
           />
-          <Stat label="Week Hours" value={fmtHours(weekLine.regularMinutes + weekLine.otMinutes)} sub={`${weekLine.daysWorked} days`} />
-          <Stat label="Est. Net Pay" value={fmtMoney(weekLine.net, cur, 0)} sub="This Saturday" tone="gold" />
+          <Stat label={t("Week Hours", "Oras sa Linggo")} value={fmtHours(weekLine.regularMinutes + weekLine.otMinutes)} sub={`${weekLine.daysWorked} ${t("days", "araw")}`} />
+          <Stat label={t("Est. Net Pay", "Tinatayang Sahod")} value={fmtMoney(weekLine.net, cur, 0)} sub={t("This Saturday", "Ngayong Sabado")} tone="gold" />
         </div>
 
         {liveWorker.phone && (
@@ -256,9 +261,9 @@ function VisionWorkerDetail({
           </p>
         )}
 
-        <SectionTitle>Recent Site Attendance</SectionTitle>
+        <SectionTitle>{t("Recent Site Attendance", "Kamakailang Attendance sa Site")}</SectionTitle>
         {recs.length === 0 ? (
-          <Empty>No attendance entries yet.</Empty>
+          <Empty>{t("No attendance entries yet.", "Wala pang tala ng attendance.")}</Empty>
         ) : (
           <div className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
             {recs.map((a) => (
@@ -306,6 +311,7 @@ function VisionWorkerForm({
   onClose: () => void;
 }) {
   const { visionWorkers, visionSupervisors, settings, call } = useStore();
+  const { lang, t } = useLang();
   const nextNo = () => {
     const nums = visionWorkers.map((w) => Number(w.employeeNo.split("-")[1] || 0));
     const max = Math.max(1000, ...nums);
@@ -337,7 +343,7 @@ function VisionWorkerForm({
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   const save = async () => {
-    if (f.name.trim().length < 2) return setError("Enter full name.");
+    if (f.name.trim().length < 2) return setError(t("Enter full name.", "Ilagay ang buong pangalan."));
     setBusy(true);
     setError("");
     try {
@@ -351,7 +357,7 @@ function VisionWorkerForm({
         onCreated?.(res.person);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save worker");
+      setError(err instanceof Error ? err.message : t("Could not save worker", "Hindi ma-save ang tauhan"));
     } finally {
       setBusy(false);
     }
@@ -360,37 +366,41 @@ function VisionWorkerForm({
   return (
     <>
       <Sheet
-        title={initial ? "Edit Field Worker" : "Add Field Worker"}
+        title={initial ? t("Edit Field Worker", "I-edit ang Tauhan") : t("Add Field Worker", "Magdagdag ng Tauhan")}
         onClose={onClose}
         footer={
           <PrimaryButton tone="gold" disabled={busy} onClick={save}>
-            {busy ? "Saving…" : initial ? "Save changes" : "Add worker & open QR badge"}
+            {busy
+              ? t("Saving…", "Sine-save…")
+              : initial
+                ? t("Save changes", "I-save ang pagbabago")
+                : t("Add worker & open QR badge", "Idagdag at buksan ang QR badge")}
           </PrimaryButton>
         }
       >
         <div className="space-y-3.5">
           <ErrorNote>{error}</ErrorNote>
-          <Field label="Full name">
-            <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Dante Villanueva" className={inputCls} />
+          <Field label={t("Full name", "Buong pangalan")}>
+            <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("e.g. Dante Villanueva", "hal. Dante Villanueva")} className={inputCls} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Trade / Role">
+            <Field label={t("Trade / Role", "Trabaho / Posisyon")}>
               <select value={f.role} onChange={(e) => set("role", e.target.value)} className={inputCls}>
                 {WORKER_ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {r}
+                    {translateWorkerRole(r, lang)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Employee ID">
+            <Field label={t("Employee ID", "Employee ID")}>
               <input value={f.employeeNo} onChange={(e) => set("employeeNo", e.target.value.toUpperCase())} className={cx(inputCls, "font-mono")} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Assigned site">
+            <Field label={t("Assigned site", "Nakatalagang site")}>
               <select value={f.supervisorId} onChange={(e) => set("supervisorId", e.target.value)} className={inputCls}>
-                <option value="">Unassigned</option>
+                <option value="">{t("Unassigned", "Walang site")}</option>
                 {visionSupervisors.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.siteName} ({s.name.split(" ")[0]})
@@ -398,18 +408,18 @@ function VisionWorkerForm({
                 ))}
               </select>
             </Field>
-            <Field label="Phone">
+            <Field label={t("Phone", "Telepono")}>
               <input value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+63 917 000 0000" className={inputCls} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Rate basis">
+            <Field label={t("Rate basis", "Uri ng sahod")}>
               <select value={f.rateType} onChange={(e) => set("rateType", e.target.value as "daily" | "weekly")} className={inputCls}>
-                <option value="daily">Daily rate</option>
-                <option value="weekly">Weekly rate</option>
+                <option value="daily">{t("Daily rate", "Arawan")}</option>
+                <option value="weekly">{t("Weekly rate", "Lingguhan")}</option>
               </select>
             </Field>
-            <Field label={`Rate (${settings.currency})`}>
+            <Field label={`${t("Rate", "Sahod")} (${settings.currency})`}>
               <input
                 type="number"
                 min={1}
@@ -420,10 +430,10 @@ function VisionWorkerForm({
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Shift start">
+            <Field label={t("Shift start", "Simula ng shift")}>
               <input type="time" value={toHHMM(f.shiftStart)} onChange={(e) => set("shiftStart", fromHHMM(e.target.value))} className={inputCls} />
             </Field>
-            <Field label="Shift end">
+            <Field label={t("Shift end", "Tapos ng shift")}>
               <input type="time" value={toHHMM(f.shiftEnd)} onChange={(e) => set("shiftEnd", fromHHMM(e.target.value))} className={inputCls} />
             </Field>
           </div>
@@ -439,28 +449,30 @@ function VisionWorkerForm({
               )}
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-medium">
-                  {f.faceDescriptor ? `3D Face ID Enrolled (${f.faceDescriptors?.length ?? 1} samples)` : "Enroll 3D Face ID"}
+                  {f.faceDescriptor
+                    ? t(`3D Face ID Enrolled (${f.faceDescriptors?.length ?? 1} samples)`, `Naka-enroll ang 3D Face ID (${f.faceDescriptors?.length ?? 1} kuha)`)
+                    : t("Enroll 3D Face ID", "I-enroll ang 3D Face ID")}
                 </p>
-                <p className="text-[11px] text-muted">Optional now · supervisor can enroll on site</p>
+                <p className="text-[11px] text-muted">{t("Optional now · supervisor can enroll on site", "Opsyonal muna · puwedeng i-enroll sa site")}</p>
               </div>
             </div>
             <button type="button" onClick={() => setEnrollingFace(true)} className="shrink-0 rounded-full bg-hero px-3 py-1.5 text-[12px] font-medium text-on-hero">
-              {f.faceDescriptor ? "Re-enroll" : "Enroll"}
+              {f.faceDescriptor ? t("Re-enroll", "I-enroll ulit") : t("Enroll", "I-enroll")}
             </button>
           </div>
 
           {initial && !confirmDelete && (
             <button type="button" onClick={() => setConfirmDelete(true)} className="flex items-center gap-1.5 text-[12px] font-semibold text-absent-ink">
-              <Trash2 size={13} /> Remove field worker
+              <Trash2 size={13} /> {t("Remove field worker", "Tanggalin ang tauhan")}
             </button>
           )}
           {initial && confirmDelete && (
             <div className="rounded-2xl bg-absent/12 p-3.5 text-[12px]">
-              <p className="font-semibold text-absent-ink">Remove {initial.name}?</p>
-              <p className="mt-0.5 text-fg/75">Their profile and VISION attendance history will be deleted.</p>
+              <p className="font-semibold text-absent-ink">{t(`Remove ${initial.name}?`, `Tanggalin si ${initial.name}?`)}</p>
+              <p className="mt-0.5 text-fg/75">{t("Their profile and VISION attendance history will be deleted.", "Mabubura ang profile at tala ng attendance niya sa VISION.")}</p>
               <div className="mt-2.5 flex gap-2">
                 <button type="button" onClick={() => setConfirmDelete(false)} className="flex-1 rounded-full bg-surface py-2 font-medium ring-1 ring-line">
-                  Cancel
+                  {t("Cancel", "Kanselahin")}
                 </button>
                 <button
                   type="button"
@@ -470,7 +482,7 @@ function VisionWorkerForm({
                   }}
                   className="flex-1 rounded-full bg-absent py-2 font-semibold text-on-hero"
                 >
-                  Remove
+                  {t("Remove", "Tanggalin")}
                 </button>
               </div>
             </div>
@@ -480,7 +492,7 @@ function VisionWorkerForm({
 
       {enrollingFace && (
         <FaceEnrollModal
-          personName={f.name || "Field Worker"}
+          personName={f.name || t("Field Worker", "Tauhan sa Site")}
           hasExisting={Boolean(f.faceDescriptor)}
           canReset
           allowPhotoUpload
@@ -503,6 +515,7 @@ function VisionWorkerForm({
 
 export function VisionSitesTab() {
   const { visionSupervisors, visionWorkers, vision, settings } = useStore();
+  const { t } = useLang();
   const [detail, setDetail] = useState<VisionPerson | null>(null);
   const [editing, setEditing] = useState<VisionPerson | "new" | null>(null);
   const [assigning, setAssigning] = useState<VisionPerson | null>(null);
@@ -513,8 +526,8 @@ export function VisionSitesTab() {
   return (
     <>
       <PageTitle
-        kicker={`ARC-VISION · ${visionSupervisors.length} active sites`}
-        title="Sites & Supervisors"
+        kicker={`ARC-VISION · ${visionSupervisors.length} ${t("active sites", "aktibong site")}`}
+        title={t("Sites & Supervisors", "Mga Site at Manager")}
         showMobileLogo
         action={
           <button
@@ -522,13 +535,15 @@ export function VisionSitesTab() {
             onClick={() => setEditing("new")}
             className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent shadow-sm transition hover:brightness-105"
           >
-            <Plus size={16} /> Add site &amp; manager
+            <Plus size={16} /> {t("Add site & manager", "Magdagdag ng site at manager")}
           </button>
         }
       />
 
       {visionSupervisors.length === 0 ? (
-        <Empty icon={HardHat}>No project sites created yet. Add a site and assign a site manager.</Empty>
+        <Empty icon={HardHat}>
+          {t("No project sites created yet. Add a site and assign a site manager.", "Wala pang site. Magdagdag ng site at magtalaga ng manager.")}
+        </Empty>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {visionSupervisors.map((sup) => {
@@ -544,19 +559,19 @@ export function VisionSitesTab() {
                   <Avatar name={sup.name} kind="supervisor" size={48} photo={sup.avatarPhoto} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-[16px] font-semibold">{sup.siteName || "Unnamed site"}</p>
+                      <p className="truncate text-[16px] font-semibold">{sup.siteName || t("Unnamed site", "Walang pangalan")}</p>
                       <KindTag kind="supervisor" label={sup.employeeNo} />
                     </div>
                     <p className="text-[13px] text-muted">
-                      Mgr: {sup.name} · {fmtMoney(sup.rate, cur, 0)}/{sup.rateType === "daily" ? "d" : "wk"}
+                      {t("Mgr:", "Tagapamahala:")} {sup.name} · {fmtMoney(sup.rate, cur, 0)}/{sup.rateType === "daily" ? t("d", "araw") : t("wk", "lgg")}
                     </p>
                     <p className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-muted">
                       <span>
-                        {crew.length} crew ({activeCrew} in today)
+                        {crew.length} {t("crew", "tauhan")} ({activeCrew} {t("in today", "pumasok ngayon")})
                       </span>
                       {latestCheckin && (
                         <span className="flex items-center gap-1 text-gold-ink">
-                          <Camera size={11} /> Last check-in {fmtDate(latestCheckin.date)} {fmtTime(latestCheckin.time)}
+                          <Camera size={11} /> {t("Last check-in", "Huling check-in")} {fmtDate(latestCheckin.date)} {fmtTime(latestCheckin.time)}
                         </span>
                       )}
                     </p>
@@ -569,7 +584,7 @@ export function VisionSitesTab() {
                     onClick={() => setAssigning(sup)}
                     className="flex items-center justify-center gap-1.5 border-r border-line py-2.5 text-[12px] font-medium hover:bg-fg/[0.03]"
                   >
-                    <Users size={14} className="text-gold-ink" /> Crew ({crew.length})
+                    <Users size={14} className="text-gold-ink" /> {t("Crew", "Tauhan")} ({crew.length})
                   </button>
                   <button
                     type="button"
@@ -583,7 +598,7 @@ export function VisionSitesTab() {
                     onClick={() => setEditing(sup)}
                     className="flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-medium hover:bg-fg/[0.03]"
                   >
-                    <Pencil size={14} className="text-gold-ink" /> Edit
+                    <Pencil size={14} className="text-gold-ink" /> {t("Edit", "I-edit")}
                   </button>
                 </div>
               </Card>
@@ -635,6 +650,7 @@ function VisionSiteDetail({
   onAssign: () => void;
 }) {
   const { vision, visionWorkers, visionPeopleById } = useStore();
+  const { lang, t } = useLang();
   const crew = visionWorkers.filter((w) => w.supervisorId === supervisor.id);
   const checkins = vision.checkins
     .filter((c) => c.supervisorId === supervisor.id)
@@ -646,31 +662,31 @@ function VisionSiteDetail({
     .slice(0, 10);
 
   return (
-    <Sheet title={supervisor.siteName || "Project Site"} onClose={onClose} maxWidth="sm:max-w-lg">
+    <Sheet title={supervisor.siteName || t("Project Site", "Site ng Proyekto")} onClose={onClose} maxWidth="sm:max-w-lg">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={supervisor.name} kind="supervisor" size={50} photo={supervisor.avatarPhoto} />
           <div className="min-w-0">
             <p className="truncate text-[17px] font-semibold">{supervisor.name}</p>
             <p className="text-[12px] text-muted">
-              {supervisor.employeeNo} · {supervisor.siteAddress || "Site address not set"}
+              {supervisor.employeeNo} · {supervisor.siteAddress || t("Site address not set", "Walang address ang site")}
             </p>
           </div>
         </div>
         <button type="button" onClick={onEdit} className="rounded-full bg-fg/[0.07] px-3 py-1.5 text-[12px] font-semibold">
-          Edit
+          {t("Edit", "I-edit")}
         </button>
       </div>
 
       <div className="mt-4 flex gap-2">
         <PrimaryButton tone="gold" className="py-2.5 text-[13px]" onClick={onAssign}>
-          <Users size={15} /> Manage Crew ({crew.length})
+          <Users size={15} /> {t("Manage Crew", "Ayusin ang Tauhan")} ({crew.length})
         </PrimaryButton>
       </div>
 
-      <SectionTitle>Supervisor Site Check-ins</SectionTitle>
+      <SectionTitle>{t("Supervisor Site Check-ins", "Mga Check-in ng Site Manager")}</SectionTitle>
       {checkins.length === 0 ? (
-        <Empty icon={Camera}>No supervisor site check-ins recorded yet.</Empty>
+        <Empty icon={Camera}>{t("No supervisor site check-ins recorded yet.", "Wala pang check-in ng site manager.")}</Empty>
       ) : (
         <div className="space-y-3">
           {checkins.map((c) => (
@@ -679,35 +695,35 @@ function VisionSiteDetail({
                 <span className="font-semibold">
                   {fmtDate(c.date, { weekday: "short", month: "short", day: "numeric" })} · {fmtTime(c.time)}
                 </span>
-                <span className="text-gold-ink">{c.faceScore != null ? `${c.faceScore.toFixed(0)}% Face ID` : "Verified"}</span>
+                <span className="text-gold-ink">{c.faceScore != null ? `${c.faceScore.toFixed(0)}% Face ID` : t("Verified", "Beripikado")}</span>
               </div>
               <p className="mt-1 flex items-center gap-1 text-[11px] text-muted">
                 <MapPin size={11} /> {c.location}
               </p>
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <ProofPhoto id={c.facePhotoId} alt="Manager face" label="Face ID" className="aspect-[4/3] rounded-xl" />
-                <ProofPhoto id={c.sitePhotoId} alt="Job site" label="Site photo" className="aspect-[4/3] rounded-xl" />
+                <ProofPhoto id={c.sitePhotoId} alt="Job site" label={t("Site photo", "Larawan ng site")} className="aspect-[4/3] rounded-xl" />
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <SectionTitle>Daily Site Logbook</SectionTitle>
+      <SectionTitle>{t("Daily Site Logbook", "Talaan ng Site")}</SectionTitle>
       {siteNotes.length === 0 ? (
-        <Empty>No site log notes yet.</Empty>
+        <Empty>{t("No site log notes yet.", "Wala pang tala sa site.")}</Empty>
       ) : (
         <div className="space-y-2">
           {siteNotes.map((n) => {
-            const t = NOTE_TAGS.find((x) => x.value === n.tag)!;
+            const tagSpec = NOTE_TAGS.find((x) => x.value === n.tag)!;
             const w = n.workerId ? visionPeopleById.get(n.workerId) : undefined;
             return (
               <div key={n.id} className="rounded-2xl bg-surface p-3 ring-1 ring-line">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className={cx("rounded-full px-2 py-0.5 font-medium", t.cls)}>{t.label}</span>
+                  <span className={cx("rounded-full px-2 py-0.5 font-medium", tagSpec.cls)}>{translateNoteTag(tagSpec.value, lang)}</span>
                   <span className="text-muted">
                     {fmtDate(n.date)}
-                    {w ? ` · ${w.name}` : " · Whole site"}
+                    {w ? ` · ${w.name}` : ` · ${t("Whole site", "Buong site")}`}
                   </span>
                 </div>
                 <p className="mt-1.5 text-[13px]">{n.text}</p>
@@ -730,6 +746,7 @@ function SupervisorForm({
   onClose: () => void;
 }) {
   const { visionSupervisors, settings, call } = useStore();
+  const { t } = useLang();
   const nextNo = () => {
     const nums = visionSupervisors.map((s) => Number(s.employeeNo.split("-")[1] || 0));
     const max = Math.max(100, ...nums);
@@ -762,9 +779,11 @@ function SupervisorForm({
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   const save = async () => {
-    if (f.name.trim().length < 2) return setError("Enter manager name.");
-    if (f.siteName.trim().length < 2) return setError("Enter project site name.");
-    if (!initial && f.passcode.trim().length < 4) return setError("Passcode must be at least 4 characters.");
+    if (f.name.trim().length < 2) return setError(t("Enter manager name.", "Ilagay ang pangalan ng manager."));
+    if (f.siteName.trim().length < 2) return setError(t("Enter project site name.", "Ilagay ang pangalan ng site."));
+    if (!initial && f.passcode.trim().length < 4) {
+      return setError(t("Passcode must be at least 4 characters.", "Ang passcode ay dapat hindi bababa sa 4 na karakter."));
+    }
     setBusy(true);
     setError("");
     try {
@@ -782,7 +801,7 @@ function SupervisorForm({
         onCreated?.(res.person);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save site manager");
+      setError(err instanceof Error ? err.message : t("Could not save site manager", "Hindi ma-save ang site manager"));
     } finally {
       setBusy(false);
     }
@@ -791,35 +810,39 @@ function SupervisorForm({
   return (
     <>
       <Sheet
-        title={initial ? "Edit Site & Manager" : "New Site & Manager"}
+        title={initial ? t("Edit Site & Manager", "I-edit ang Site at Manager") : t("New Site & Manager", "Bagong Site at Manager")}
         onClose={onClose}
         footer={
           <PrimaryButton tone="gold" disabled={busy} onClick={save}>
-            {busy ? "Saving…" : initial ? "Save changes" : "Create site & open badge"}
+            {busy
+              ? t("Saving…", "Sine-save…")
+              : initial
+                ? t("Save changes", "I-save ang pagbabago")
+                : t("Create site & open badge", "Gumawa ng site at buksan ang badge")}
           </PrimaryButton>
         }
       >
         <div className="space-y-3.5">
           <ErrorNote>{error}</ErrorNote>
-          <Field label="Project site name">
-            <input value={f.siteName} onChange={(e) => set("siteName", e.target.value)} placeholder="e.g. Ayala North Wing" className={inputCls} />
+          <Field label={t("Project site name", "Pangalan ng site")}>
+            <input value={f.siteName} onChange={(e) => set("siteName", e.target.value)} placeholder={t("e.g. Ayala North Wing", "hal. Ayala North Wing")} className={inputCls} />
           </Field>
-          <Field label="Site address">
-            <input value={f.siteAddress} onChange={(e) => set("siteAddress", e.target.value)} placeholder="Street / City" className={inputCls} />
+          <Field label={t("Site address", "Address ng site")}>
+            <input value={f.siteAddress} onChange={(e) => set("siteAddress", e.target.value)} placeholder={t("Street / City", "Kalye / Lungsod")} className={inputCls} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Manager full name">
-              <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Marco Reyes" className={inputCls} />
+            <Field label={t("Manager full name", "Pangalan ng manager")}>
+              <input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("e.g. Marco Reyes", "hal. Marco Reyes")} className={inputCls} />
             </Field>
-            <Field label="Supervisor ID">
+            <Field label={t("Supervisor ID", "Supervisor ID")}>
               <input value={f.employeeNo} onChange={(e) => set("employeeNo", e.target.value.toUpperCase())} className={cx(inputCls, "font-mono")} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Phone">
+            <Field label={t("Phone", "Telepono")}>
               <input value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+63 917 000 0000" className={inputCls} />
             </Field>
-            <Field label={`Rate (${settings.currency})`}>
+            <Field label={`${t("Rate", "Sahod")} (${settings.currency})`}>
               <input
                 type="number"
                 min={1}
@@ -831,15 +854,18 @@ function SupervisorForm({
           </div>
           <div className="rounded-2xl bg-fg/[0.04] p-3 text-[12px] text-muted">
             <p className="flex items-center gap-1.5 font-medium text-fg">
-              <UserCheck size={14} className="text-gold-ink" /> Supervisor login identity
+              <UserCheck size={14} className="text-gold-ink" /> {t("Supervisor login identity", "Login account ng manager")}
             </p>
             {initial?.hasPasscode && !f.passcode && (
               <p className="mt-1 flex items-center gap-1 text-[11px] text-gold-ink">
-                <ShieldCheck size={12} /> Active passcode on file
+                <ShieldCheck size={12} /> {t("Active passcode on file", "May aktibong passcode na nakalagay")}
               </p>
             )}
           </div>
-          <Field label={initial ? "New passcode (leave blank to keep)" : "Sign-in passcode"} hint="At least 4 characters. Share privately with the site manager.">
+          <Field
+            label={initial ? t("New passcode (leave blank to keep)", "Bagong passcode (iwanang blangko kung hindi papalitan)") : t("Sign-in passcode", "Passcode sa pag-sign in")}
+            hint={t("At least 4 characters. Share privately with the site manager.", "Hindi bababa sa 4 na karakter. Ibigay lamang sa site manager.")}
+          >
             <div className="relative">
               <KeyRound size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg/40" />
               <input type="password" value={f.passcode} onChange={(e) => set("passcode", e.target.value)} className={cx(inputCls, "pl-10")} />
@@ -857,28 +883,32 @@ function SupervisorForm({
               )}
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-medium">
-                  {f.faceDescriptor ? `3D Face ID Enrolled (${f.faceDescriptors?.length ?? 1} samples)` : "Enroll Manager 3D Face ID"}
+                  {f.faceDescriptor
+                    ? t(`3D Face ID Enrolled (${f.faceDescriptors?.length ?? 1} samples)`, `Naka-enroll ang 3D Face ID (${f.faceDescriptors?.length ?? 1} kuha)`)
+                    : t("Enroll Manager 3D Face ID", "I-enroll ang 3D Face ID ng Manager")}
                 </p>
-                <p className="text-[11px] text-muted">Optional now · enrolls live at first check-in if empty</p>
+                <p className="text-[11px] text-muted">
+                  {t("Optional now · enrolls live at first check-in if empty", "Opsyonal muna · mag-e-enroll sa unang check-in kung wala")}
+                </p>
               </div>
             </div>
             <button type="button" onClick={() => setEnrollingFace(true)} className="shrink-0 rounded-full bg-hero px-3 py-1.5 text-[12px] font-medium text-on-hero">
-              {f.faceDescriptor ? "Re-enroll" : "Enroll"}
+              {f.faceDescriptor ? t("Re-enroll", "I-enroll ulit") : t("Enroll", "I-enroll")}
             </button>
           </div>
 
           {initial && !confirmDelete && (
             <button type="button" onClick={() => setConfirmDelete(true)} className="flex items-center gap-1.5 text-[12px] font-semibold text-absent-ink">
-              <Trash2 size={13} /> Remove site manager
+              <Trash2 size={13} /> {t("Remove site manager", "Tanggalin ang site manager")}
             </button>
           )}
           {initial && confirmDelete && (
             <div className="rounded-2xl bg-absent/12 p-3.5 text-[12px]">
-              <p className="font-semibold text-absent-ink">Remove {initial.name}?</p>
-              <p className="mt-0.5 text-fg/75">Their crew becomes unassigned. Worker records are kept.</p>
+              <p className="font-semibold text-absent-ink">{t(`Remove ${initial.name}?`, `Tanggalin si ${initial.name}?`)}</p>
+              <p className="mt-0.5 text-fg/75">{t("Their crew becomes unassigned. Worker records are kept.", "Magiging walang site ang tauhan niya pero mananatili ang kanilang mga record.")}</p>
               <div className="mt-2.5 flex gap-2">
                 <button type="button" onClick={() => setConfirmDelete(false)} className="flex-1 rounded-full bg-surface py-2 font-medium ring-1 ring-line">
-                  Cancel
+                  {t("Cancel", "Kanselahin")}
                 </button>
                 <button
                   type="button"
@@ -888,7 +918,7 @@ function SupervisorForm({
                   }}
                   className="flex-1 rounded-full bg-absent py-2 font-semibold text-on-hero"
                 >
-                  Remove
+                  {t("Remove", "Tanggalin")}
                 </button>
               </div>
             </div>
@@ -917,6 +947,7 @@ function SupervisorForm({
 
 function CrewAssignSheet({ supervisor, onClose }: { supervisor: VisionPerson; onClose: () => void }) {
   const { visionWorkers, visionPeopleById, call } = useStore();
+  const { lang, t } = useLang();
   const [sel, setSel] = useState(() => new Set(visionWorkers.filter((w) => w.supervisorId === supervisor.id).map((w) => w.id)));
   const [busy, setBusy] = useState(false);
   const sorted = useMemo(() => {
@@ -926,7 +957,7 @@ function CrewAssignSheet({ supervisor, onClose }: { supervisor: VisionPerson; on
 
   return (
     <Sheet
-      title={`Crew · ${supervisor.siteName}`}
+      title={`${t("Crew", "Tauhan")} · ${supervisor.siteName}`}
       onClose={onClose}
       footer={
         <PrimaryButton
@@ -942,11 +973,21 @@ function CrewAssignSheet({ supervisor, onClose }: { supervisor: VisionPerson; on
             }
           }}
         >
-          {busy ? "Saving…" : `Assign ${sel.size} worker${sel.size === 1 ? "" : "s"} to ${supervisor.name.split(" ")[0]}`}
+          {busy
+            ? t("Saving…", "Sine-save…")
+            : t(
+                `Assign ${sel.size} worker${sel.size === 1 ? "" : "s"} to ${supervisor.name.split(" ")[0]}`,
+                `Italaga ang ${sel.size} tauhan kay ${supervisor.name.split(" ")[0]}`,
+              )}
         </PrimaryButton>
       }
     >
-      <p className="mb-3 text-[13px] text-muted">Selected workers can only be clocked in, given overtime and advances by this supervisor.</p>
+      <p className="mb-3 text-[13px] text-muted">
+        {t(
+          "Selected workers can only be clocked in, given overtime and advances by this supervisor.",
+          "Ang mga napiling tauhan ay maaari lamang i-time in, bigyan ng overtime, at bale ng manager na ito.",
+        )}
+      </p>
       <div className="space-y-1.5">
         {sorted.map((w) => {
           const on = sel.has(w.id);
@@ -972,14 +1013,14 @@ function CrewAssignSheet({ supervisor, onClose }: { supervisor: VisionPerson; on
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-semibold">{w.name}</span>
                 <span className="block truncate text-[12px] text-muted">
-                  {w.role}
-                  {other ? ` · moves from ${other.siteName}` : !w.supervisorId ? " · unassigned" : ""}
+                  {translateWorkerRole(w.role, lang)}
+                  {other ? ` · ${t(`moves from ${other.siteName}`, `lilipat mula sa ${other.siteName}`)}` : !w.supervisorId ? ` · ${t("unassigned", "walang site")}` : ""}
                 </span>
               </span>
             </button>
           );
         })}
-        {visionWorkers.length === 0 && <Empty>No field workers yet.</Empty>}
+        {visionWorkers.length === 0 && <Empty>{t("No field workers yet.", "Wala pang tauhan sa site.")}</Empty>}
       </div>
     </Sheet>
   );

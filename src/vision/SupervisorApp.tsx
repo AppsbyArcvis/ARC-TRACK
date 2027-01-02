@@ -56,7 +56,7 @@ import {
   type VisionOvertime,
   type VisionPerson,
 } from "../data";
-import { useLang } from "../i18n";
+import { translateLiveStatus, translateNoteTag, translateWorkerRole, useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   ApprovalChip,
@@ -103,12 +103,12 @@ export function SupervisorApp() {
   const finPendingCount = vision.finance.filter((f) => f.status === "pending").length;
 
   const navItems: NavItem<Tab>[] = [
-    { key: "site", label: t("Site Board", "Site Board"), icon: HardHat },
+    { key: "site", label: t("Site Board", "Board ng Site"), shortLabel: t("Site", "Site"), icon: HardHat },
     { key: "crew", label: t("Crew", "Tauhan"), icon: Users, badge: myCrew.length || undefined },
-    { key: "overtime", label: "Overtime", icon: Timer, badge: otReadyCount || undefined },
+    { key: "overtime", label: t("Overtime", "Overtime"), shortLabel: "OT", icon: Timer, badge: otReadyCount || undefined },
     { key: "advances", label: t("Advances", "Bale"), icon: Wallet, badge: finPendingCount || undefined },
     { key: "budget", label: t("Budget & Receipts", "Badyet at Resibo"), shortLabel: t("Budget", "Badyet"), icon: Receipt },
-    { key: "payroll", label: "Payroll", icon: Banknote },
+    { key: "payroll", label: t("Payroll", "Pasahod"), icon: Banknote },
     { key: "notes", label: t("Site Log", "Talaan"), icon: NotebookPen },
   ];
 
@@ -119,7 +119,7 @@ export function SupervisorApp() {
         companyName={settings.companyName}
         user={{
           name: me.name,
-          subtitle: `${me.siteName || "Field Site"} · ${me.employeeNo}`,
+          subtitle: `${me.siteName || t("Field Site", "Site sa Field")} · ${me.employeeNo}`,
           kind: "supervisor",
           photo: me.avatarPhoto,
         }}
@@ -201,7 +201,7 @@ function SiteTab({
   onTab: (t: Tab) => void;
 }) {
   const { meVisionSupervisor: me, vision, settings } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const today = todayKey();
   const cur = settings.currency;
   if (!me) return null;
@@ -217,8 +217,8 @@ function SiteTab({
   return (
     <>
       <PageHeader
-        kicker={`ARC-VISION · ${me.siteName || "Project Site"}`}
-        title={`Site Manager · ${me.name.split(" ")[0]}`}
+        kicker={`ARC-VISION · ${me.siteName || t("Project Site", "Site ng Proyekto")}`}
+        title={`${t("Site Manager", "Site Manager")} · ${me.name.split(" ")[0]}`}
         action={
           <button
             type="button"
@@ -240,7 +240,7 @@ function SiteTab({
               </p>
               <p className="text-[16px] font-semibold">{me.name}</p>
               <p className="text-[12px] text-on-hero/70">
-                {selfStatus.label} · {t("Est. week net", "Tantyang sahod ngayong linggo")} {fmtMoney(myWeekNet, cur, 0)}
+                {translateLiveStatus(selfStatus.label, lang)} · {t("Est. week net", "Tantyang sahod ngayong linggo")} {fmtMoney(myWeekNet, cur, 0)}
               </p>
             </div>
           </div>
@@ -310,25 +310,25 @@ function SiteTab({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold">{w.name}</p>
                     <p className="text-[12px] text-muted">
-                      {w.role} · <span className={cx("inline-block h-2 w-2 rounded-full", LIVE_DOT[s.tone])} /> {s.label}
+                      {translateWorkerRole(w.role, lang)} · <span className={cx("inline-block h-2 w-2 rounded-full", LIVE_DOT[s.tone])} /> {translateLiveStatus(s.label, lang)}
                     </p>
                   </div>
                 </button>
                 {s.tone === "ot" ? (
                   <button type="button" onClick={() => onAction("ot-end", w)} className="h-9 rounded-xl bg-gold px-3.5 text-[12px] font-semibold text-on-accent">
-                    End OT
+                    {t("End OT", "Tapusin OT")}
                   </button>
                 ) : !s.rec ? (
                   <button type="button" onClick={() => onAction("in", w)} className="h-9 rounded-xl bg-hero px-3.5 text-[12px] font-semibold text-on-hero">
-                    In
+                    {t("In", "Pasok")}
                   </button>
                 ) : s.rec.timeOut == null ? (
                   <button type="button" onClick={() => onAction("out", w)} className="h-9 rounded-xl border border-line bg-fg/[0.08] px-3.5 text-[12px] font-semibold">
-                    Out
+                    {t("Out", "Labas")}
                   </button>
                 ) : s.otPhase === "ready" ? (
                   <button type="button" onClick={() => onAction("ot-start", w)} className="h-9 rounded-xl bg-gold px-3.5 text-[12px] font-semibold text-on-accent">
-                    Start OT
+                    {t("Start OT", "Simulan OT")}
                   </button>
                 ) : (
                   <StatusChip status={s.rec.status} />
@@ -344,7 +344,7 @@ function SiteTab({
 
 function CrewTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (k: SheetKind, w?: VisionPerson) => void }) {
   const { vision, settings } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [q, setQ] = useState("");
   const today = todayKey();
   const cur = settings.currency;
@@ -374,10 +374,10 @@ function CrewTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (k: S
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15.5px] font-bold">{w.name}</p>
                   <p className="truncate text-[12.5px] text-muted">
-                    {w.role} · <span className="font-mono">{w.employeeNo}</span>
+                    {translateWorkerRole(w.role, lang)} · <span className="font-mono">{w.employeeNo}</span>
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
-                    <span className={cx("h-2 w-2 rounded-full", LIVE_DOT[s.tone])} /> {s.label}
+                    <span className={cx("h-2 w-2 rounded-full", LIVE_DOT[s.tone])} /> {translateLiveStatus(s.label, lang)}
                     {enrolled ? (
                       <span className="ml-1 rounded-lg bg-gold/20 px-2 py-0.5 text-[11px] font-semibold text-gold-ink">3D Face ID</span>
                     ) : (
@@ -412,7 +412,13 @@ function CrewTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (k: S
           );
         })}
       </div>
-      {list.length === 0 && <Empty icon={Users}>{workers.length ? "No workers match your search." : "No workers are assigned to your site yet."}</Empty>}
+      {list.length === 0 && (
+        <Empty icon={Users}>
+          {workers.length
+            ? t("No workers match your search.", "Walang tauhang tumugma sa paghahanap.")
+            : t("No workers are assigned to your site yet.", "Wala pang tauhang nakatalaga sa iyong site.")}
+        </Empty>
+      )}
     </>
   );
 }
@@ -429,6 +435,7 @@ function WorkerSheet({
   onAction: (a: CrewAction) => void;
 }) {
   const { vision, settings } = useStore();
+  const { lang, t } = useLang();
   const today = todayKey();
   const cur = settings.currency;
   const s = liveStatus(worker.id, vision.attendance, vision.overtime, today);
@@ -437,13 +444,13 @@ function WorkerSheet({
   const enrolled = hasEnrolledBiometrics(worker);
 
   return (
-    <Sheet title="Worker" onClose={onClose}>
+    <Sheet title={t("Worker", "Tauhan")} onClose={onClose}>
       <div className="flex items-center gap-3.5">
         <Avatar name={worker.name} kind="worker" size={58} photo={worker.avatarPhoto} />
         <div className="min-w-0">
           <p className="truncate text-[20px] font-semibold tracking-tight">{worker.name}</p>
           <p className="mt-0.5 text-[13px] text-muted">
-            {worker.role} · <span className="font-mono">{worker.employeeNo}</span>
+            {translateWorkerRole(worker.role, lang)} · <span className="font-mono">{worker.employeeNo}</span>
           </p>
           <p className="mt-0.5 text-[12px] text-muted">
             Shift {fmtTime(worker.shiftStart)} – {fmtTime(worker.shiftEnd)}
@@ -460,32 +467,32 @@ function WorkerSheet({
       </div>
       <div className="mt-4 flex items-center justify-between rounded-2xl bg-fg/[0.04] px-4 py-3 text-[13px]">
         <span className="flex items-center gap-2 font-semibold">
-          <span className={cx("h-2.5 w-2.5 rounded-full", LIVE_DOT[s.tone])} /> {s.label}
+          <span className={cx("h-2.5 w-2.5 rounded-full", LIVE_DOT[s.tone])} /> {translateLiveStatus(s.label, lang)}
         </span>
         {s.tone === "ot" ? (
           <button type="button" onClick={() => onAction("ot-end")} className="rounded-full bg-gold px-3.5 py-1.5 text-[12px] font-semibold text-on-accent">
-            End OT
+            {t("End OT", "Tapusin OT")}
           </button>
         ) : !s.rec ? (
           <button type="button" onClick={() => onAction("in")} className="rounded-full bg-hero px-3.5 py-1.5 text-[12px] font-semibold text-on-hero">
-            Clock in
+            {t("Clock in", "Mag-time in")}
           </button>
         ) : s.rec.timeOut == null ? (
           <button type="button" onClick={() => onAction("out")} className="rounded-full bg-hero px-3.5 py-1.5 text-[12px] font-semibold text-on-hero">
-            Clock out
+            {t("Clock out", "Mag-time out")}
           </button>
         ) : s.otPhase === "ready" ? (
           <button type="button" onClick={() => onAction("ot-start")} className="rounded-full bg-gold px-3.5 py-1.5 text-[12px] font-semibold text-on-accent">
-            Start OT
+            {t("Start OT", "Simulan OT")}
           </button>
         ) : null}
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {[
-          { k: "cash" as const, label: "Cash advance", icon: Banknote },
-          { k: "loan" as const, label: "Loan", icon: HandCoins },
-          { k: "ot" as const, label: "Request OT", icon: CalendarClock },
+          { k: "cash" as const, label: t("Cash advance", "Bale"), icon: Banknote },
+          { k: "loan" as const, label: t("Loan", "Pautang"), icon: HandCoins },
+          { k: "ot" as const, label: t("Request OT", "Humingi ng OT"), icon: CalendarClock },
         ].map((a) => (
           <button key={a.k} type="button" onClick={() => onSheet(a.k)} className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface py-3 text-[12px] font-medium ring-1 ring-line transition hover:bg-fg/[0.04]">
             <a.icon size={18} className="text-gold-ink" /> {a.label}
@@ -494,7 +501,7 @@ function WorkerSheet({
       </div>
       <div className="mt-2.5 flex flex-wrap gap-2">
         <button type="button" onClick={() => onSheet("badge")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-fg/[0.06] px-4 py-2.5 text-[12px] font-medium text-fg/80 hover:bg-fg/10">
-          <ScanFace size={14} /> View QR badge
+          <ScanFace size={14} /> {t("View QR badge", "Tingnan ang QR badge")}
         </button>
         {!enrolled ? (
           <button
@@ -502,18 +509,18 @@ function WorkerSheet({
             onClick={() => onSheet("enroll")}
             className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[12px] font-semibold text-on-accent hover:brightness-105"
           >
-            <ShieldCheck size={14} /> Enroll 3D Face ID
+            <ShieldCheck size={14} /> {t("Enroll 3D Face ID", "I-enroll ang Face ID")}
           </button>
         ) : (
           <span className="flex items-center justify-center gap-1.5 rounded-full bg-gold/18 px-3.5 py-2.5 text-[12px] font-medium text-gold-ink">
-            <ShieldCheck size={14} /> 3D Face ID active
+            <ShieldCheck size={14} /> {t("3D Face ID active", "Aktibo ang Face ID")}
           </span>
         )}
       </div>
 
-      <SectionTitle>This week</SectionTitle>
+      <SectionTitle>{t("This week", "Ngayong linggo")}</SectionTitle>
       {week.length === 0 ? (
-        <Empty>No attendance yet this week.</Empty>
+        <Empty>{t("No attendance yet this week.", "Wala pang attendance ngayong linggo.")}</Empty>
       ) : (
         <div className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
           {week.map((a) => (
@@ -529,13 +536,13 @@ function WorkerSheet({
       )}
       {fin.length > 0 && (
         <>
-          <SectionTitle>Advances &amp; loans</SectionTitle>
+          <SectionTitle>{t("Advances & loans", "Mga bale at pautang")}</SectionTitle>
           <div className="space-y-2">
             {fin.map((f) => (
               <div key={f.id} className="flex items-center justify-between rounded-2xl bg-surface px-3.5 py-2.5 text-[13px] ring-1 ring-line">
                 <span>
-                  <span className="font-semibold">{f.kind === "loan" ? "Loan" : "Cash advance"}</span> · {fmtMoney(f.amount, cur, 0)}
-                  <span className="block text-[11px] text-muted">Filed {fmtDate(f.filedAt)}</span>
+                  <span className="font-semibold">{f.kind === "loan" ? t("Loan", "Pautang") : t("Cash advance", "Bale")}</span> · {fmtMoney(f.amount, cur, 0)}
+                  <span className="block text-[11px] text-muted">{t("Filed", "Isinumite")} {fmtDate(f.filedAt)}</span>
                 </span>
                 <ApprovalChip status={f.status} />
               </div>
@@ -598,6 +605,7 @@ function FinanceSubmit({
   onClose: () => void;
 }) {
   const { call, settings } = useStore();
+  const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -605,10 +613,10 @@ function FinanceSubmit({
     return (
       <div className="anim-rise rounded-2xl bg-gold/20 p-4 text-center">
         <Check size={26} className="mx-auto text-gold-ink" />
-        <p className="mt-1.5 font-semibold">Sent for executive approval</p>
-        <p className="text-[12px] text-muted">It stays pending until the CEO confirms it.</p>
+        <p className="mt-1.5 font-semibold">{t("Sent for executive approval", "Ipinadala para sa aprobasyon")}</p>
+        <p className="text-[12px] text-muted">{t("It stays pending until the CEO confirms it.", "Mananatiling nakabinbin hanggang aprubahan ng CEO.")}</p>
         <PrimaryButton tone="hero" className="mt-3" onClick={onClose}>
-          Done
+          {t("Done", "Tapos na")}
         </PrimaryButton>
       </div>
     );
@@ -626,13 +634,17 @@ function FinanceSubmit({
             await call("/api/vision/finance", "POST", { workerId: worker.id, kind, amount, note });
             setDone(true);
           } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not file request");
+            setError(err instanceof Error ? err.message : t("Could not file request", "Hindi maisumite ang request"));
           } finally {
             setBusy(false);
           }
         }}
       >
-        {busy ? "Filing…" : amount ? `File ${kind === "loan" ? "loan" : "cash advance"} · ${fmtMoney(amount, settings.currency, 0)}` : "Choose an amount"}
+        {busy
+          ? t("Filing…", "Isinusumite…")
+          : amount
+            ? `${t("File", "Isumite ang")} ${kind === "loan" ? t("loan", "pautang") : t("cash advance", "bale")} · ${fmtMoney(amount, settings.currency, 0)}`
+            : t("Choose an amount", "Pumili ng halaga")}
       </PrimaryButton>
     </div>
   );
@@ -640,6 +652,7 @@ function FinanceSubmit({
 
 function CashAdvanceSheet({ worker, onClose }: { worker: VisionPerson; onClose: () => void }) {
   const { settings, vision } = useStore();
+  const { t } = useLang();
   const [amount, setAmount] = useState<number | null>(null);
   const today = todayKey();
   const cur = settings.currency;
@@ -651,32 +664,41 @@ function CashAdvanceSheet({ worker, onClose }: { worker: VisionPerson; onClose: 
   const already = vision.finance.find((f) => f.workerId === worker.id && f.kind === "cash-advance" && f.status !== "declined" && weekEndFor(f.filedAt) === payday);
 
   return (
-    <Sheet title="Cash advance" onClose={onClose}>
+    <Sheet title={t("Cash advance", "Bale (Cash advance)")} onClose={onClose}>
       <WorkerStrip worker={worker} />
       <div className={cx("mt-4 flex items-start gap-3 rounded-2xl p-3.5 text-[12px]", locked ? "bg-clay/15 text-clay-ink" : "bg-gold/20 text-gold-ink")}>
         <CalendarClock size={16} className="mt-0.5 shrink-0" />
         <p>
           {locked ? (
             <>
-              Cash advances must be requested <strong>before Wednesday (Sunday–Tuesday)</strong> so they can be approved before{" "}
-              <strong>{fmtDate(targetWed, { weekday: "short", month: "short", day: "numeric" })}</strong> release. Next request window opens{" "}
+              {t("Cash advances must be requested", "Ang bale ay dapat isumite")}{" "}
+              <strong>{t("before Wednesday (Sunday–Tuesday)", "bago ang Miyerkules (Linggo–Martes)")}</strong>{" "}
+              {t("so they can be approved before", "para maaprubahan bago ang")}{" "}
+              <strong>{fmtDate(targetWed, { weekday: "short", month: "short", day: "numeric" })}</strong>.{" "}
+              {t("Next request window opens", "Susunod na pagbubukas:")}{" "}
               <strong>{fmtDate(nextOpen, { weekday: "long", month: "short", day: "numeric" })}</strong>.
             </>
           ) : (
             <>
-              {settings.cashAdvanceWednesdayOnly ? "Pre-Wednesday request window is open (Sun–Tue) for approval before Wednesday release." : "Cash advances are open any day."}{" "}
-              Deducted in full on the <strong>{fmtDate(payday, { weekday: "long", month: "short", day: "numeric" })}</strong> payroll.
+              {settings.cashAdvanceWednesdayOnly
+                ? t("Pre-Wednesday request window is open (Sun–Tue) for approval before Wednesday release.", "Bukas ang pag-file ng bale (Linggo–Martes) bago ang bigayan sa Miyerkules.")
+                : t("Cash advances are open any day.", "Bukas ang bale kahit anong araw.")}{" "}
+              {t("Deducted in full on the", "Ibabalik nang buo sa sahod sa")}{" "}
+              <strong>{fmtDate(payday, { weekday: "long", month: "short", day: "numeric" })}</strong>.
             </>
           )}
         </p>
       </div>
       {already ? (
         <p className="mt-4 rounded-2xl bg-fg/[0.05] p-3.5 text-[13px]">
-          {worker.name.split(" ")[0]} already has a {fmtMoney(already.amount, cur, 0)} cash advance this week ({already.status}).
+          {t(
+            `${worker.name.split(" ")[0]} already has a ${fmtMoney(already.amount, cur, 0)} cash advance this week (${already.status}).`,
+            `May ${fmtMoney(already.amount, cur, 0)} bale na si ${worker.name.split(" ")[0]} ngayong linggo (${already.status === "approved" ? "aprubado" : "nakabinbin"}).`,
+          )}
         </p>
       ) : (
         <>
-          <p className="mb-2 mt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-fg/60">Amount</p>
+          <p className="mb-2 mt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-fg/60">{t("Amount", "Halaga")}</p>
           <AmountButtons amounts={CASH_ADVANCE_AMOUNTS} value={amount} currency={cur} onChange={setAmount} />
           <div className="mt-5">
             <FinanceSubmit worker={worker} kind="cash-advance" amount={amount} disabled={locked} onClose={onClose} />
@@ -689,6 +711,7 @@ function CashAdvanceSheet({ worker, onClose }: { worker: VisionPerson; onClose: 
 
 function LoanSheet({ worker, onClose }: { worker: VisionPerson; onClose: () => void }) {
   const { vision, settings } = useStore();
+  const { t } = useLang();
   const [amount, setAmount] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const today = todayKey();
@@ -697,21 +720,30 @@ function LoanSheet({ worker, onClose }: { worker: VisionPerson; onClose: () => v
   const preview = amount ? deductionSchedule({ id: "preview", workerId: worker.id, requestedBy: "", kind: "loan", amount, filedAt: today, status: "approved" }) : [];
 
   return (
-    <Sheet title="Cash loan" onClose={onClose}>
+    <Sheet title={t("Cash loan", "Pautang (Loan)")} onClose={onClose}>
       <WorkerStrip worker={worker} />
       {active ? (
         <p className="mt-4 rounded-2xl bg-clay/15 p-3.5 text-[13px] text-clay-ink">
-          {worker.name.split(" ")[0]} has a {active.status === "pending" ? "pending" : "running"} {fmtMoney(active.amount, cur, 0)} loan
-          {active.status === "approved" ? ` with ${fmtMoney(loanBalance(active, today), cur, 0)} left to repay` : ""}. A new loan can be filed once it is settled.
+          {t(
+            `${worker.name.split(" ")[0]} has a ${active.status === "pending" ? "pending" : "running"} ${fmtMoney(active.amount, cur, 0)} loan${active.status === "approved" ? ` with ${fmtMoney(loanBalance(active, today), cur, 0)} left to repay` : ""}. A new loan can be filed once it is settled.`,
+            `May ${active.status === "pending" ? "nakabinbin" : "kasalukuyan"} nang ${fmtMoney(active.amount, cur, 0)} pautang si ${worker.name.split(" ")[0]}${active.status === "approved" ? ` (natitirang balanse: ${fmtMoney(loanBalance(active, today), cur, 0)})` : ""}. Puwede lang mag-file ulit kapag bayad na.`,
+          )}
         </p>
       ) : (
         <>
-          <p className="mt-4 text-[13px] text-muted">Repaid 25% every Saturday payday, starting the week after the request. Needs executive approval first.</p>
-          <p className="mb-2 mt-4 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-fg/60">Amount</p>
+          <p className="mt-4 text-[13px] text-muted">
+            {t(
+              "Repaid 25% every Saturday payday, starting the week after the request. Needs executive approval first.",
+              "Babayaran ng 25% bawat Sabado, simula sa susunod na linggo. Kailangan ng aprobasyon ng CEO.",
+            )}
+          </p>
+          <p className="mb-2 mt-4 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-fg/60">{t("Amount", "Halaga")}</p>
           <AmountButtons amounts={LOAN_AMOUNTS} value={amount} currency={cur} onChange={setAmount} />
           {preview.length > 0 && (
             <div className="anim-fade mt-4 rounded-2xl bg-surface p-3.5 ring-1 ring-line">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-fg/60">Repayment schedule (if approved today)</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-fg/60">
+                {t("Repayment schedule (if approved today)", "Iskedyul ng bayad (kung aprubahan ngayon)")}
+              </p>
               <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                 {preview.map((d) => (
                   <div key={d.installment} className="rounded-xl bg-fg/[0.04] p-2 text-center">
@@ -723,8 +755,8 @@ function LoanSheet({ worker, onClose }: { worker: VisionPerson; onClose: () => v
             </div>
           )}
           <div className="mt-4">
-            <Field label="Purpose (optional)">
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Medical bills" className={inputCls} />
+            <Field label={t("Purpose (optional)", "Dahilan (opsyonal)")}>
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("e.g. Medical bills", "hal. Gastos sa ospital")} className={inputCls} />
             </Field>
           </div>
           <div className="mt-5">
@@ -737,13 +769,14 @@ function LoanSheet({ worker, onClose }: { worker: VisionPerson; onClose: () => v
 }
 
 function WorkerStrip({ worker }: { worker: VisionPerson }) {
+  const { lang } = useLang();
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-fg/[0.04] p-3">
       <Avatar name={worker.name} kind={worker.kind} size={40} photo={worker.avatarPhoto} />
       <div className="min-w-0">
         <p className="truncate text-[14px] font-semibold">{worker.name}</p>
         <p className="truncate text-[12px] text-muted">
-          {worker.role} · <span className="font-mono">{worker.employeeNo}</span>
+          {translateWorkerRole(worker.role, lang)} · <span className="font-mono">{worker.employeeNo}</span>
         </p>
       </div>
     </div>
@@ -752,6 +785,7 @@ function WorkerStrip({ worker }: { worker: VisionPerson }) {
 
 function OvertimeRequestSheet({ worker: preset, crew, onClose }: { worker?: VisionPerson; crew: VisionPerson[]; onClose: () => void }) {
   const { meVisionSupervisor: me, call } = useStore();
+  const { lang, t } = useLang();
   const today = todayKey();
   const selectable = me ? [me, ...crew] : crew;
   const [workerId, setWorkerId] = useState(preset?.id ?? "");
@@ -766,14 +800,18 @@ function OvertimeRequestSheet({ worker: preset, crew, onClose }: { worker?: Visi
   const mins = fromHHMM(end) - fromHHMM(start);
 
   return (
-    <Sheet title="Request overtime" onClose={onClose}>
+    <Sheet title={t("Request overtime", "Humingi ng overtime")} onClose={onClose}>
       {done ? (
         <div className="anim-rise rounded-2xl bg-gold/20 p-5 text-center">
           <Check size={28} className="mx-auto text-gold-ink" />
-          <p className="mt-2 font-semibold">Overtime filed for {fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}</p>
-          <p className="text-[12px] text-muted">Once approved, start it on that day with QR, Face ID and a before photo.</p>
+          <p className="mt-2 font-semibold">
+            {t("Overtime filed for", "Isinumite ang overtime para sa")} {fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}
+          </p>
+          <p className="text-[12px] text-muted">
+            {t("Once approved, start it on that day with QR, Face ID and a before photo.", "Kapag aprubado, simulan ito gamit ang QR, Face ID at larawan bago ang OT.")}
+          </p>
           <PrimaryButton tone="hero" className="mt-4" onClick={onClose}>
-            Done
+            {t("Done", "Tapos na")}
           </PrimaryButton>
         </div>
       ) : (
@@ -781,31 +819,47 @@ function OvertimeRequestSheet({ worker: preset, crew, onClose }: { worker?: Visi
           {preset ? (
             <WorkerStrip worker={preset} />
           ) : (
-            <Field label="Personnel">
+            <Field label={t("Personnel", "Tauhan")}>
               <select value={workerId} onChange={(e) => setWorkerId(e.target.value)} className={inputCls}>
-                <option value="">Select worker or site manager…</option>
+                <option value="">{t("Select worker or site manager…", "Pumili ng tauhan o site manager…")}</option>
                 {selectable.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.name} · {w.kind === "supervisor" ? `${w.role || "Site Manager"} (Me)` : w.role}
+                    {w.name} · {w.kind === "supervisor" ? `${w.role || "Site Manager"} (${t("Me", "Ako")})` : translateWorkerRole(w.role, lang)}
                   </option>
                 ))}
               </select>
             </Field>
           )}
-          <Field label="Overtime date" hint="Overtime must be requested ahead of time — the earliest date is tomorrow.">
+          <Field
+            label={t("Overtime date", "Petsa ng overtime")}
+            hint={t("Overtime must be requested ahead of time — the earliest date is tomorrow.", "Kailangang i-request nang maaga ang OT — pinakamaaga ay bukas.")}
+          >
             <input type="date" min={addDays(today, 1)} value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Start">
+            <Field label={t("Start", "Simula")}>
               <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={inputCls} />
             </Field>
-            <Field label="End">
+            <Field label={t("End", "Tapos")}>
               <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={inputCls} />
             </Field>
           </div>
-          <p className="text-[12px] text-muted">{mins > 0 ? `${fmtHours(mins)} planned · paid at the worker's hourly rate (daily rate ÷ 8)` : "End time must be after start time"}</p>
-          <Field label="Work to be done">
-            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="e.g. Finish slab formworks before Monday pour" className={inputCls} />
+          <p className="text-[12px] text-muted">
+            {mins > 0
+              ? t(
+                  `${fmtHours(mins)} planned · paid at the worker's hourly rate (daily rate ÷ 8)`,
+                  `${fmtHours(mins)} nakaplano · bayad sa orasang rate (arawan ÷ 8)`,
+                )
+              : t("End time must be after start time", "Ang oras ng tapos ay dapat mas huli sa simula")}
+          </p>
+          <Field label={t("Work to be done", "Gawaing tatapusin")}>
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={3}
+              placeholder={t("e.g. Finish slab formworks before Monday pour", "hal. Tapusin ang formworks bago magbuhos sa Lunes")}
+              className={inputCls}
+            />
           </Field>
           <ErrorNote>{error}</ErrorNote>
           <PrimaryButton
@@ -818,13 +872,13 @@ function OvertimeRequestSheet({ worker: preset, crew, onClose }: { worker?: Visi
                 await call("/api/vision/overtime", "POST", { workerId, date, plannedStart: fromHHMM(start), plannedEnd: fromHHMM(end), reason });
                 setDone(true);
               } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not file overtime");
+                setError(err instanceof Error ? err.message : t("Could not file overtime", "Hindi maisumite ang overtime"));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            {busy ? "Filing…" : "Send for approval"}
+            {busy ? t("Filing…", "Isinusumite…") : t("Send for approval", "Ipadala para sa aprobasyon")}
           </PrimaryButton>
         </div>
       )}
@@ -833,6 +887,7 @@ function OvertimeRequestSheet({ worker: preset, crew, onClose }: { worker?: Visi
 }
 
 export function OvertimeCard({ o, worker, actions }: { o: VisionOvertime; worker?: VisionPerson; actions?: ReactNode }) {
+  const { t } = useLang();
   const today = todayKey();
   const phase = overtimePhase(o, today);
   const now = useNow(30000);
@@ -843,7 +898,7 @@ export function OvertimeCard({ o, worker, actions }: { o: VisionOvertime; worker
         <Avatar name={worker?.name ?? "?"} kind={worker?.kind} size={40} photo={worker?.avatarPhoto} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-[14px] font-semibold">{worker?.name ?? "Unknown worker"}</p>
+            <p className="truncate text-[14px] font-semibold">{worker?.name ?? t("Unknown worker", "Hindi kilalang tauhan")}</p>
             <PhaseChip phase={phase} />
           </div>
           <p className="mt-0.5 text-[12px] text-muted">
@@ -852,15 +907,15 @@ export function OvertimeCard({ o, worker, actions }: { o: VisionOvertime; worker
           <p className="mt-1.5 text-[13px]">{o.reason}</p>
           {o.startedAt != null && (
             <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-gold-ink">
-              <Clock3 size={12} /> {fmtTime(o.startedAt)} → {o.endedAt != null ? `${fmtTime(o.endedAt)} (${fmtHours(mins)})` : `running · ${fmtHours(mins)}`}
+              <Clock3 size={12} /> {fmtTime(o.startedAt)} → {o.endedAt != null ? `${fmtTime(o.endedAt)} (${fmtHours(mins)})` : `${t("running", "kasalukuyan")} · ${fmtHours(mins)}`}
             </p>
           )}
         </div>
       </div>
       {(o.beforePhotoId || o.afterPhotoId) && (
         <div className="grid grid-cols-2 gap-2 px-4 pb-3">
-          <ProofPhoto id={o.beforePhotoId} alt="Before OT" label="Before" className="aspect-[4/3] rounded-xl" />
-          <ProofPhoto id={o.afterPhotoId} alt="After OT" label="After" className="aspect-[4/3] rounded-xl" />
+          <ProofPhoto id={o.beforePhotoId} alt="Before OT" label={t("Before", "Bago")} className="aspect-[4/3] rounded-xl" />
+          <ProofPhoto id={o.afterPhotoId} alt="After OT" label={t("After", "Pagkatapos")} className="aspect-[4/3] rounded-xl" />
         </div>
       )}
       {actions && <div className="border-t border-line bg-fg/[0.02] px-4 py-3">{actions}</div>}
@@ -870,6 +925,7 @@ export function OvertimeCard({ o, worker, actions }: { o: VisionOvertime; worker
 
 function OvertimeTab({ onAction, onRequest }: { onAction: (a: CrewAction, w: VisionPerson) => void; onRequest: (w?: VisionPerson) => void }) {
   const { vision, visionPeopleById, call } = useStore();
+  const { t } = useLang();
   const [seg, setSeg] = useState<"today" | "upcoming" | "history">("today");
   const today = todayKey();
   const groups = useMemo(() => {
@@ -884,11 +940,11 @@ function OvertimeTab({ onAction, onRequest }: { onAction: (a: CrewAction, w: Vis
   return (
     <>
       <PageHeader
-        kicker="Request ahead · approve · verify"
+        kicker={t("Request ahead · approve · verify", "I-request nang maaga · aprubahan · i-verify")}
         title="Overtime"
         action={
           <button type="button" onClick={() => onRequest()} className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent shadow-sm transition hover:brightness-105">
-            <Plus size={16} /> Request OT
+            <Plus size={16} /> {t("Request OT", "Humingi ng OT")}
           </button>
         }
       />
@@ -896,9 +952,9 @@ function OvertimeTab({ onAction, onRequest }: { onAction: (a: CrewAction, w: Vis
         value={seg}
         onChange={setSeg}
         options={[
-          { value: "today", label: "Today", badge: groups.today.length || undefined },
-          { value: "upcoming", label: "Upcoming", badge: groups.upcoming.filter((o) => o.status === "pending").length || undefined },
-          { value: "history", label: "History" },
+          { value: "today", label: t("Today", "Ngayon"), badge: groups.today.length || undefined },
+          { value: "upcoming", label: t("Upcoming", "Paparating"), badge: groups.upcoming.filter((o) => o.status === "pending").length || undefined },
+          { value: "history", label: t("History", "Kasaysayan") },
         ]}
       />
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -913,15 +969,15 @@ function OvertimeTab({ onAction, onRequest }: { onAction: (a: CrewAction, w: Vis
               actions={
                 w && phase === "ready" ? (
                   <PrimaryButton tone="gold" className="py-2.5 text-[13px]" onClick={() => onAction("ot-start", w)}>
-                    Start · QR, Face ID &amp; before photo
+                    {t("Start · QR, Face ID & before photo", "Simulan · QR, Face ID at larawan")}
                   </PrimaryButton>
                 ) : w && phase === "in-progress" ? (
                   <PrimaryButton tone="hero" className="py-2.5 text-[13px]" onClick={() => onAction("ot-end", w)}>
-                    <TimerOff size={15} /> End · QR, Face ID &amp; after photo
+                    <TimerOff size={15} /> {t("End · QR, Face ID & after photo", "Tapusin · QR, Face ID at larawan")}
                   </PrimaryButton>
                 ) : phase === "pending" ? (
                   <PrimaryButton tone="absent" className="py-2 text-[12px]" onClick={() => call(`/api/vision/overtime/${o.id}/cancel`)}>
-                    Withdraw request
+                    {t("Withdraw request", "Bawiin ang request")}
                   </PrimaryButton>
                 ) : undefined
               }
@@ -931,7 +987,11 @@ function OvertimeTab({ onAction, onRequest }: { onAction: (a: CrewAction, w: Vis
       </div>
       {groups[seg].length === 0 && (
         <Empty icon={Timer}>
-          {seg === "today" ? "No approved overtime scheduled for today." : seg === "upcoming" ? "No upcoming overtime requests." : "No overtime history yet."}
+          {seg === "today"
+            ? t("No approved overtime scheduled for today.", "Walang aprubadong overtime ngayong araw.")
+            : seg === "upcoming"
+              ? t("No upcoming overtime requests.", "Walang paparating na request ng overtime.")
+              : t("No overtime history yet.", "Wala pang tala ng overtime.")}
         </Empty>
       )}
     </>
@@ -940,6 +1000,7 @@ function OvertimeTab({ onAction, onRequest }: { onAction: (a: CrewAction, w: Vis
 
 function AdvancesTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (k: "cash" | "loan", w: VisionPerson) => void }) {
   const { meVisionSupervisor: me, vision, visionPeopleById, call, settings } = useStore();
+  const { lang, t } = useLang();
   const [seg, setSeg] = useState<FinanceKind>("cash-advance");
   const today = todayKey();
   const cur = settings.currency;
@@ -956,15 +1017,15 @@ function AdvancesTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (
           seg === "cash-advance"
             ? settings.cashAdvanceWednesdayOnly
               ? isOpen
-                ? "Sun–Tue window open (before Wed)"
-                : `Cutoff passed · opens ${fmtDate(nextOpen, { weekday: "short", month: "short", day: "numeric" })}`
-              : "Open any day"
-            : "25% weekly repayment"
+                ? t("Sun–Tue window open (before Wed)", "Bukas ang bale (Lin–Mar bago Miy)")
+                : `${t("Cutoff passed · opens", "Tapos na ang cut-off · magbubukas")} ${fmtDate(nextOpen, { weekday: "short", month: "short", day: "numeric" })}`
+              : t("Open any day", "Bukas kahit anong araw")
+            : t("25% weekly repayment", "25% bayad bawat linggo")
         }
-        title="Advances"
+        title={t("Advances", "Mga Bale at Pautang")}
         action={
           <button type="button" onClick={() => setPick(true)} className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent shadow-sm transition hover:brightness-105">
-            <Plus size={16} /> New {seg === "loan" ? "loan" : "cash advance"}
+            <Plus size={16} /> {seg === "loan" ? t("New loan", "Bagong pautang") : t("New cash advance", "Bagong bale")}
           </button>
         }
       />
@@ -972,8 +1033,8 @@ function AdvancesTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (
         value={seg}
         onChange={setSeg}
         options={[
-          { value: "cash-advance", label: "Cash advance", badge: vision.finance.filter((f) => f.kind === "cash-advance" && f.status === "pending").length || undefined },
-          { value: "loan", label: "Loans", badge: vision.finance.filter((f) => f.kind === "loan" && f.status === "pending").length || undefined },
+          { value: "cash-advance", label: t("Cash advance", "Bale"), badge: vision.finance.filter((f) => f.kind === "cash-advance" && f.status === "pending").length || undefined },
+          { value: "loan", label: t("Loans", "Pautang"), badge: vision.finance.filter((f) => f.kind === "loan" && f.status === "pending").length || undefined },
         ]}
       />
       <div className="mt-4 space-y-2.5">
@@ -989,14 +1050,14 @@ function AdvancesTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (
                   {w?.kind === "supervisor" && <KindTag kind="supervisor" />}
                 </div>
                 <p className="text-[12px] text-muted">
-                  Filed {fmtDate(f.filedAt, { weekday: "short", month: "short", day: "numeric" })}
+                  {t("Filed", "Isinumite")} {fmtDate(f.filedAt, { weekday: "short", month: "short", day: "numeric" })}
                   {f.note ? ` · ${f.note}` : ""}
                 </p>
                 {sched.length > 0 && (
                   <p className="mt-1 text-[12px] text-mauve-ink">
                     {f.kind === "cash-advance"
-                      ? `Deducted ${fmtDate(sched[0].due, { weekday: "short", month: "short", day: "numeric" })} payroll`
-                      : `${fmtMoney(sched[0].amount, cur, 0)}/week · ${fmtDate(sched[0].due)} → ${fmtDate(sched[sched.length - 1].due)} · balance ${fmtMoney(loanBalance(f, today), cur, 0)}`}
+                      ? `${t("Deducted", "Kaltas sa")} ${fmtDate(sched[0].due, { weekday: "short", month: "short", day: "numeric" })} ${t("payroll", "sahod")}`
+                      : `${fmtMoney(sched[0].amount, cur, 0)}/${t("week", "lgg")} · ${fmtDate(sched[0].due)} → ${fmtDate(sched[sched.length - 1].due)} · ${t("balance", "balanse")} ${fmtMoney(loanBalance(f, today), cur, 0)}`}
                   </p>
                 )}
               </div>
@@ -1006,17 +1067,23 @@ function AdvancesTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (
               </div>
               {f.status === "pending" && (
                 <button type="button" onClick={() => call(`/api/vision/finance/${f.id}/cancel`)} className="w-full rounded-full bg-fg/[0.06] py-2 text-[12px] font-medium text-fg/75 hover:bg-fg/10 sm:w-auto sm:px-3.5">
-                  Withdraw
+                  {t("Withdraw", "Bawiin")}
                 </button>
               )}
             </Card>
           );
         })}
       </div>
-      {list.length === 0 && <Empty icon={Wallet}>No {seg === "loan" ? "loans" : "cash advances"} filed yet. Use the Crew list to file one.</Empty>}
+      {list.length === 0 && (
+        <Empty icon={Wallet}>
+          {seg === "loan"
+            ? t("No loans filed yet. Use the Crew list to file one.", "Wala pang naisumiteng pautang. Gamitin ang listahan ng Tauhan.")
+            : t("No cash advances filed yet. Use the Crew list to file one.", "Wala pang naisumiteng bale. Gamitin ang listahan ng Tauhan.")}
+        </Empty>
+      )}
 
       {pick && (
-        <Sheet title="Choose personnel" onClose={() => setPick(false)}>
+        <Sheet title={t("Choose personnel", "Pumili ng tauhan")} onClose={() => setPick(false)}>
           <div className="space-y-2">
             {selectable.map((w) => (
               <button
@@ -1031,12 +1098,14 @@ function AdvancesTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (
                 <Avatar name={w.name} kind={w.kind} size={36} photo={w.avatarPhoto} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold">{w.name}</span>
-                  <span className="block text-[12px] text-muted">{w.kind === "supervisor" ? `${w.role || "Site Manager"} (Me)` : w.role}</span>
+                  <span className="block text-[12px] text-muted">
+                    {w.kind === "supervisor" ? `${w.role || "Site Manager"} (${t("Me", "Ako")})` : translateWorkerRole(w.role, lang)}
+                  </span>
                 </span>
                 <ChevronRight size={16} className="text-fg/35" />
               </button>
             ))}
-            {selectable.length === 0 && <Empty>No personnel assigned.</Empty>}
+            {selectable.length === 0 && <Empty>{t("No personnel assigned.", "Walang nakatalagang tauhan.")}</Empty>}
           </div>
         </Sheet>
       )}
@@ -1046,6 +1115,7 @@ function AdvancesTab({ workers, onSheet }: { workers: VisionPerson[]; onSheet: (
 
 function NotesTab({ workers }: { workers: VisionPerson[] }) {
   const { vision, visionPeopleById, call, meVisionSupervisor: me } = useStore();
+  const { lang, t } = useLang();
   const [text, setText] = useState("");
   const [tag, setTag] = useState<NoteTag>("progress");
   const [workerId, setWorkerId] = useState("");
@@ -1059,22 +1129,28 @@ function NotesTab({ workers }: { workers: VisionPerson[] }) {
 
   return (
     <>
-      <PageHeader kicker="Daily site log" title="Notes" />
+      <PageHeader kicker={t("Daily site log", "Araw-araw na talaan ng site")} title={t("Notes", "Mga Tala")} />
       <Card className="p-4">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Log progress, safety observations, deliveries or issues…" className={cx(inputCls, "resize-none")} />
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={3}
+          placeholder={t("Log progress, safety observations, deliveries or issues…", "Itala ang progreso, kaligtasan, mga delivery o isyu…")}
+          className={cx(inputCls, "resize-none")}
+        />
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {NOTE_TAGS.map((t) => (
+          {NOTE_TAGS.map((tagSpec) => (
             <button
-              key={t.value}
+              key={tagSpec.value}
               type="button"
-              onClick={() => setTag(t.value)}
-              className={cx("rounded-full px-3 py-1.5 text-[12px] font-medium transition", tag === t.value ? "bg-hero text-on-hero" : t.cls)}
+              onClick={() => setTag(tagSpec.value)}
+              className={cx("rounded-full px-3 py-1.5 text-[12px] font-medium transition", tag === tagSpec.value ? "bg-hero text-on-hero" : tagSpec.cls)}
             >
-              {t.label}
+              {translateNoteTag(tagSpec.value, lang)}
             </button>
           ))}
           <select value={workerId} onChange={(e) => setWorkerId(e.target.value)} className="ml-auto h-9 rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold text-fg focus:border-gold">
-            <option value="">Whole site</option>
+            <option value="">{t("Whole site", "Buong site")}</option>
             {workers.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
@@ -1096,40 +1172,40 @@ function NotesTab({ workers }: { workers: VisionPerson[] }) {
               await call("/api/vision/notes", "POST", { text, tag, workerId: workerId || undefined });
               setText("");
             } catch (err) {
-              setError(err instanceof Error ? err.message : "Could not save note");
+              setError(err instanceof Error ? err.message : t("Could not save note", "Hindi ma-save ang tala"));
             } finally {
               setBusy(false);
             }
           }}
         >
-          <ClipboardList size={16} /> {busy ? "Saving…" : "Add to site log"}
+          <ClipboardList size={16} /> {busy ? t("Saving…", "Sine-save…") : t("Add to site log", "Idagdag sa talaan")}
         </PrimaryButton>
       </Card>
 
       {byDate.length === 0 && (
         <div className="mt-4">
-          <Empty icon={NotebookPen}>No notes yet.</Empty>
+          <Empty icon={NotebookPen}>{t("No notes yet.", "Wala pang tala.")}</Empty>
         </div>
       )}
       {byDate.map(([date, list]) => (
         <div key={date}>
-          <SectionTitle>{date === todayKey() ? "Today" : fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}</SectionTitle>
+          <SectionTitle>{date === todayKey() ? t("Today", "Ngayon") : fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}</SectionTitle>
           <div className="space-y-2">
             {list.map((n) => {
-              const t = NOTE_TAGS.find((x) => x.value === n.tag)!;
+              const tagSpec = NOTE_TAGS.find((x) => x.value === n.tag)!;
               const w = n.workerId ? visionPeopleById.get(n.workerId) : undefined;
               return (
                 <div key={n.id} className="group flex gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-line">
-                  <span className={cx("h-fit shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium", t.cls)}>{t.label}</span>
+                  <span className={cx("h-fit shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium", tagSpec.cls)}>{translateNoteTag(tagSpec.value, lang)}</span>
                   <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap text-[14px]">{n.text}</p>
                     <p className="mt-1 text-[11px] text-muted">
                       {new Date(n.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-                      {w ? ` · ${w.name}` : " · Whole site"}
+                      {w ? ` · ${w.name}` : ` · ${t("Whole site", "Buong site")}`}
                     </p>
                   </div>
                   {n.authorId === me?.id && (
-                    <button type="button" onClick={() => call(`/api/vision/notes/${n.id}`, "DELETE")} aria-label="Delete note" className="h-fit rounded-full p-1.5 text-fg/35 hover:bg-fg/5 hover:text-absent-ink">
+                    <button type="button" onClick={() => call(`/api/vision/notes/${n.id}`, "DELETE")} aria-label={t("Delete note", "Burahin ang tala")} className="h-fit rounded-full p-1.5 text-fg/35 hover:bg-fg/5 hover:text-absent-ink">
                       <Trash2 size={14} />
                     </button>
                   )}

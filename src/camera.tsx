@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CameraOff, Loader2, RefreshCw, SwitchCamera } from "lucide-react";
+import { useLang } from "./i18n";
 import { cx } from "./ui";
 
 export type Facing = "user" | "environment";
@@ -103,7 +104,7 @@ export function useCamera(initialFacing: Facing) {
       try {
         stream = await openBestCameraStream(facing, activeDeviceId);
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          stream.getTracks().forEach((tr) => tr.stop());
           return;
         }
         applyOptimalTrackSettings(stream);
@@ -123,14 +124,17 @@ export function useCamera(initialFacing: Facing) {
       } catch (err) {
         if (!cancelled) {
           const name = err instanceof Error ? err.name : "";
-          if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-            setErrorReason("Camera permission denied — allow camera access in browser settings");
+          const msg = err instanceof Error ? err.message : "";
+          if (msg.includes("HTTPS")) {
+            setErrorReason("https-required");
+          } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+            setErrorReason("denied");
           } else if (name === "NotReadableError" || name === "TrackStartError") {
-            setErrorReason("Camera busy — close other apps using the camera and retry");
+            setErrorReason("busy");
           } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-            setErrorReason("No camera detected on this device");
+            setErrorReason("not-found");
           } else {
-            setErrorReason("Camera unavailable — tap Retry or switch lens");
+            setErrorReason("unavailable");
           }
           setState("unavailable");
         }
@@ -140,7 +144,7 @@ export function useCamera(initialFacing: Facing) {
     return () => {
       cancelled = true;
       clearTimeout(fallbackTimer);
-      stream?.getTracks().forEach((t) => t.stop());
+      stream?.getTracks().forEach((tr) => tr.stop());
     };
   }, [facing, activeDeviceId, attempt]);
 
@@ -268,6 +272,20 @@ export function CameraFeed({
   className?: string;
   children?: ReactNode;
 }) {
+  const { t } = useLang();
+  const reasonText =
+    cam.errorReason === "https-required"
+      ? t("Camera API unavailable (HTTPS required)", "Hindi magamit ang camera (kailangan ng HTTPS)")
+      : cam.errorReason === "denied"
+        ? t("Camera permission denied — allow camera access in browser settings", "Tinanggihan ang camera — payagan ito sa settings ng browser")
+        : cam.errorReason === "busy"
+          ? t("Camera busy — close other apps using the camera and retry", "Ginagamit ng ibang app ang camera — isara ito at subukan ulit")
+          : cam.errorReason === "not-found"
+            ? t("No camera detected on this device", "Walang nakitang camera sa device na ito")
+            : cam.errorReason === "unavailable"
+              ? t("Camera unavailable — tap Retry or switch lens", "Hindi magamit ang camera — pindutin ang Subukan ulit o palitan ang lens")
+              : cam.errorReason || t("No live camera detected", "Walang live na camera na nakita");
+
   return (
     <div className={cx("relative overflow-hidden bg-hero", className)}>
       <video
@@ -284,7 +302,8 @@ export function CameraFeed({
         <button
           type="button"
           onClick={cam.toggleFacing}
-          aria-label="Switch camera"
+          aria-label={t("Switch camera", "Palitan ang camera")}
+          title={t("Switch camera", "Palitan ang camera")}
           className="absolute right-3 top-3 z-20 grid h-9 w-9 place-items-center rounded-full bg-black/45 text-on-hero backdrop-blur hover:bg-black/60"
         >
           <SwitchCamera size={16} />
@@ -299,16 +318,16 @@ export function CameraFeed({
               : "bg-[linear-gradient(135deg,#d9b98a,#827985,#2e1a28,#b87153)]",
           )}
         >
-          <div className="absolute left-3 right-3 top-3 z-20 flex items-center justify-between gap-2">
+          <div className="absolute left-3 right-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-medium text-on-hero/85 backdrop-blur">
-              <CameraOff size={11} /> {cam.errorReason || "No live camera detected"}
+              <CameraOff size={11} className="shrink-0" /> {reasonText}
             </span>
             <button
               type="button"
               onClick={cam.retry}
-              className="flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-medium text-on-hero/90 backdrop-blur hover:bg-black/65"
+              className="flex shrink-0 items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-medium text-on-hero/90 backdrop-blur hover:bg-black/65"
             >
-              <RefreshCw size={10} /> Retry
+              <RefreshCw size={10} /> {t("Retry", "Subukan ulit")}
             </button>
           </div>
         </div>
@@ -317,7 +336,7 @@ export function CameraFeed({
         <div className="absolute inset-0 grid place-items-center text-on-hero/75">
           <div className="flex flex-col items-center gap-2 text-[12px]">
             <Loader2 className="animate-spin" size={22} />
-            Initializing live camera…
+            {t("Initializing live camera…", "Binubuksan ang live na camera…")}
           </div>
         </div>
       )}

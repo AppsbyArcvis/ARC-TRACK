@@ -24,12 +24,11 @@ import {
   hasEnrolledBiometrics,
   LEAVE_CREDITS,
   REQUEST_CATEGORIES,
-  ROLE_META,
   summarizeCore,
   todayKey,
   type CoreRequestKind,
 } from "../data";
-import { useLang } from "../i18n";
+import { translateCoreRole, translateRequestCategory, translateRequestKind, useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   Avatar,
@@ -59,7 +58,7 @@ type Tab = "home" | "progress" | "requests" | "reports" | "profile";
 
 export function WorkerApp() {
   const { meCoreWorker, core, settings, signOut } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [tab, setTab] = useState<Tab>("home");
   const [clockMode, setClockMode] = useState<"in" | "out" | null>(null);
   const [badgeOpen, setBadgeOpen] = useState(false);
@@ -92,7 +91,7 @@ export function WorkerApp() {
         companyName={settings.companyName}
         user={{
           name: meCoreWorker.name,
-          subtitle: `${ROLE_META[meCoreWorker.role].short} · ${meCoreWorker.employeeNo}`,
+          subtitle: `${translateCoreRole(meCoreWorker.role, lang, true)} · ${meCoreWorker.employeeNo}`,
           role: meCoreWorker.role,
           photo: meCoreWorker.avatarPhoto,
         }}
@@ -131,7 +130,12 @@ export function WorkerApp() {
 
       {badgeOpen && <BadgeModal subject={{ division: "core", worker: meCoreWorker }} onClose={() => setBadgeOpen(false)} />}
       {!isClockedIn && (
-        <span className="sr-only">Workspace features unlock after clocking in at {settings.stationCode}</span>
+        <span className="sr-only">
+          {t(
+            `Workspace features unlock after clocking in at ${settings.stationCode}`,
+            `Mabubuksan ang mga feature ng workspace pagkatapos mag-time in sa ${settings.stationCode}`,
+          )}
+        </span>
       )}
     </>
   );
@@ -225,18 +229,23 @@ function WorkerHome({
       </Card>
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Punctuality" value={`${Math.round(summary.punctuality)}%`} sub={`${summary.onTime} on time`} />
-        <Stat label="Total hours" value={fmtHours(totalLoggedMins)} sub={`${recs.length} days logged`} />
+        <Stat label={t("Punctuality", "Kaagapan")} value={`${Math.round(summary.punctuality)}%`} sub={`${summary.onTime} ${t("on time", "nasa oras")}`} />
+        <Stat label={t("Total hours", "Kabuuang oras")} value={fmtHours(totalLoggedMins)} sub={`${recs.length} ${t("days logged", "araw na naitala")}`} />
         {isOjt ? (
-          <Stat label="OJT completion" value={`${ojtPct}%`} sub={`of ${meCoreWorker.requiredHours || settings.ojtRequiredHours}h`} tone="gold" />
+          <Stat
+            label={t("OJT completion", "Antas ng OJT")}
+            value={`${ojtPct}%`}
+            sub={t(`of ${meCoreWorker.requiredHours || settings.ojtRequiredHours}h`, `sa ${meCoreWorker.requiredHours || settings.ojtRequiredHours} oras`)}
+            tone="gold"
+          />
         ) : (
-          <Stat label="Station" value={settings.stationCode} sub={meCoreWorker.department} />
+          <Stat label={t("Station", "Estasyon")} value={settings.stationCode} sub={meCoreWorker.department} />
         )}
       </div>
 
-      <SectionTitle>Recent Shifts</SectionTitle>
+      <SectionTitle>{t("Recent Shifts", "Mga Nakaraang Shift")}</SectionTitle>
       {recs.length === 0 ? (
-        <Empty icon={Clock3}>No attendance history yet.</Empty>
+        <Empty icon={Clock3}>{t("No attendance history yet.", "Wala pang tala ng pagpasok.")}</Empty>
       ) : (
         <div className="space-y-2">
           {recs.slice(0, 10).map((r, idx) => (
@@ -267,6 +276,7 @@ function WorkerHome({
 
 function OjtProgressTab() {
   const { meCoreWorker, core, settings, call } = useStore();
+  const { t } = useLang();
   const today = todayKey();
   const now = useNow(30000);
   const nowMins = now.getHours() * 60 + now.getMinutes();
@@ -287,28 +297,31 @@ function OjtProgressTab() {
 
   return (
     <>
-      <PageTitle kicker={meCoreWorker.school || "OJT Program"} title="OJT Hours & Journals" showMobileLogo />
+      <PageTitle kicker={meCoreWorker.school || t("OJT Program", "Programang OJT")} title={t("OJT Hours & Journals", "Mga Oras at Journal ng OJT")} showMobileLogo />
 
       <Card className="flex items-center gap-5 p-5">
-        <Ring value={pct} size={96} stroke={9} label="complete" />
+        <Ring value={pct} size={96} stroke={9} label={t("complete", "tapos")} />
         <div>
           <p className="font-mono text-[26px] font-semibold leading-none">{fmtHours(loggedMins)}</p>
           <p className="mt-1.5 text-[12px] text-muted">
-            of {meCoreWorker.requiredHours || settings.ojtRequiredHours}h required ({fmtHours(Math.max(0, reqMins - loggedMins))} remaining)
+            {t(
+              `of ${meCoreWorker.requiredHours || settings.ojtRequiredHours}h required (${fmtHours(Math.max(0, reqMins - loggedMins))} remaining)`,
+              `sa ${meCoreWorker.requiredHours || settings.ojtRequiredHours} oras na kailangan (${fmtHours(Math.max(0, reqMins - loggedMins))} na natitira)`,
+            )}
           </p>
         </div>
       </Card>
 
-      <SectionTitle>Log Today&apos;s Journal</SectionTitle>
+      <SectionTitle>{t("Log Today's Journal", "Itala ang Journal Ngayong Araw")}</SectionTitle>
       <Card className="space-y-3 p-4">
-        <Field label="Shift summary">
-          <input value={summaryText} onChange={(e) => setSummaryText(e.target.value)} placeholder="Main accomplishment today" className={inputCls} />
+        <Field label={t("Shift summary", "Buod ng shift")}>
+          <input value={summaryText} onChange={(e) => setSummaryText(e.target.value)} placeholder={t("Main accomplishment today", "Pangunahing natapos ngayon")} className={inputCls} />
         </Field>
-        <Field label="Tasks completed">
-          <textarea value={tasksText} onChange={(e) => setTasksText(e.target.value)} rows={2} placeholder="Key deliverables or skills practiced" className={inputCls} />
+        <Field label={t("Tasks completed", "Mga natapos na gawain")}>
+          <textarea value={tasksText} onChange={(e) => setTasksText(e.target.value)} rows={2} placeholder={t("Key deliverables or skills practiced", "Mga pangunahing gawain o kasanayang ginawa")} className={inputCls} />
         </Field>
-        <Field label="Blockers / questions (optional)">
-          <input value={blockersText} onChange={(e) => setBlockersText(e.target.value)} placeholder="Anything needing mentor review" className={inputCls} />
+        <Field label={t("Blockers / questions (optional)", "Mga sagabal / tanong (opsyonal)")}>
+          <input value={blockersText} onChange={(e) => setBlockersText(e.target.value)} placeholder={t("Anything needing mentor review", "Anumang kailangang suriin ng mentor")} className={inputCls} />
         </Field>
         <ErrorNote>{err}</ErrorNote>
         {saved && <p className="text-[12px] font-medium text-gold-ink">{saved}</p>}
@@ -330,21 +343,21 @@ function OjtProgressTab() {
               setSummaryText("");
               setTasksText("");
               setBlockersText("");
-              setSaved("Journal entry saved.");
+              setSaved(t("Journal entry saved.", "Na-save ang journal."));
             } catch (e) {
-              setErr(e instanceof Error ? e.message : "Could not save journal");
+              setErr(e instanceof Error ? e.message : t("Could not save journal", "Hindi ma-save ang journal"));
             } finally {
               setBusy(false);
             }
           }}
         >
-          {busy ? "Saving…" : "Save OJT Journal"}
+          {busy ? t("Saving…", "Sine-save…") : t("Save OJT Journal", "I-save ang OJT Journal")}
         </PrimaryButton>
       </Card>
 
-      <SectionTitle>Journal Entries</SectionTitle>
+      <SectionTitle>{t("Journal Entries", "Mga Naitalang Journal")}</SectionTitle>
       {journals.length === 0 ? (
-        <Empty icon={BookOpen}>No OJT journals logged yet.</Empty>
+        <Empty icon={BookOpen}>{t("No OJT journals logged yet.", "Wala pang naitalang OJT journal.")}</Empty>
       ) : (
         <div className="space-y-2.5">
           {journals.map((j) => (
@@ -352,7 +365,7 @@ function OjtProgressTab() {
               <p className="font-mono text-[11px] font-semibold text-gold-ink">{fmtDate(j.date, { weekday: "short", month: "short", day: "numeric" })}</p>
               <p className="mt-1 text-[14px] font-semibold">{j.summary}</p>
               {j.tasks && <p className="mt-1 text-[13px] text-muted">{j.tasks}</p>}
-              {j.blockers && <p className="mt-1 text-[12px] text-clay-ink">Blocker: {j.blockers}</p>}
+              {j.blockers && <p className="mt-1 text-[12px] text-clay-ink">{t("Blocker:", "Sagabal:")} {j.blockers}</p>}
             </Card>
           ))}
         </div>
@@ -363,6 +376,7 @@ function OjtProgressTab() {
 
 function WorkerRequestsTab() {
   const { meCoreWorker, core, call } = useStore();
+  const { lang, t } = useLang();
   const today = todayKey();
   const [kind, setKind] = useState<CoreRequestKind>("leave");
   const [category, setCategory] = useState(REQUEST_CATEGORIES.leave[0]);
@@ -382,12 +396,12 @@ function WorkerRequestsTab() {
 
   return (
     <>
-      <PageTitle kicker="ARC-CORE · Attendance Notices" title="Requests & Leave" showMobileLogo />
+      <PageTitle kicker={t("ARC-CORE · Attendance Notices", "ARC-CORE · Mga Abiso sa Pagpasok")} title={t("Requests & Leave", "Mga Request at Leave")} showMobileLogo />
 
       {credits.length > 0 && (
         <div className="mb-4 grid grid-cols-2 gap-3">
           {credits.map((c) => (
-            <Stat key={c.label} label={c.label} value={c.total} sub="annual allocation" />
+            <Stat key={c.label} label={translateRequestCategory(c.label, lang)} value={c.total} sub={t("annual allocation", "taunang alokasyon")} />
           ))}
         </div>
       )}
@@ -403,24 +417,24 @@ function WorkerRequestsTab() {
                 setCategory(REQUEST_CATEGORIES[k][0]);
                 setOk(false);
               }}
-              className={cx("rounded-xl py-2 text-[12px] font-semibold capitalize transition", kind === k ? "bg-surface shadow-sm" : "text-muted")}
+              className={cx("rounded-xl py-2 text-[12px] font-semibold transition", kind === k ? "bg-surface shadow-sm" : "text-muted")}
             >
-              {k}
+              {translateRequestKind(k, lang)}
             </button>
           ))}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Category">
+          <Field label={t("Category", "Kategorya")}>
             <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
               {REQUEST_CATEGORIES[kind].map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {translateRequestCategory(c, lang)}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="From date">
+          <Field label={t("From date", "Mula sa petsa")}>
             <input
               type="date"
               value={from}
@@ -434,18 +448,18 @@ function WorkerRequestsTab() {
         </div>
 
         {kind === "leave" && (
-          <Field label="To date">
+          <Field label={t("To date", "Hanggang petsa")}>
             <input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
           </Field>
         )}
 
-        <Field label="Reason">
-          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="Brief explanation for review…" className={inputCls} />
+        <Field label={t("Reason", "Dahilan")}>
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t("Brief explanation for review…", "Maikling paliwanag para sa pagsusuri…")} className={inputCls} />
         </Field>
         <ErrorNote>{err}</ErrorNote>
         {ok && (
           <p className="flex items-center gap-1.5 text-[12px] font-semibold text-gold-ink">
-            <Check size={14} /> Request submitted for approval.
+            <Check size={14} /> {t("Request submitted for approval.", "Naipadala na ang request para aprubahan.")}
           </p>
         )}
         <PrimaryButton
@@ -467,26 +481,26 @@ function WorkerRequestsTab() {
               setReason("");
               setOk(true);
             } catch (e) {
-              setErr(e instanceof Error ? e.message : "Could not submit request");
+              setErr(e instanceof Error ? e.message : t("Could not submit request", "Hindi maipadala ang request"));
             } finally {
               setBusy(false);
             }
           }}
         >
-          {busy ? "Submitting…" : "Submit request"}
+          {busy ? t("Submitting…", "Ipinapadala…") : t("Submit request", "Ipadala ang request")}
         </PrimaryButton>
       </Card>
 
-      <SectionTitle>My Requests</SectionTitle>
+      <SectionTitle>{t("My Requests", "Aking mga Request")}</SectionTitle>
       {mine.length === 0 ? (
-        <Empty icon={CalendarClock}>No requests submitted yet.</Empty>
+        <Empty icon={CalendarClock}>{t("No requests submitted yet.", "Wala pang naipadalang request.")}</Empty>
       ) : (
         <div className="space-y-2">
           {mine.map((r) => (
             <Card key={r.id} className="p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[14px] font-semibold">
-                  {r.kind.toUpperCase()} · {r.category}
+                  {translateRequestKind(r.kind, lang).toUpperCase()} · {translateRequestCategory(r.category, lang)}
                 </p>
                 <RequestChip status={r.status} />
               </div>
@@ -505,6 +519,7 @@ function WorkerRequestsTab() {
 
 function WorkerProfileTab({ onShowBadge, onSignOut }: { onShowBadge: () => void; onSignOut: () => void }) {
   const { meCoreWorker, settings, call } = useStore();
+  const { t } = useLang();
   const [enrolling, setEnrolling] = useState(false);
 
   if (!meCoreWorker) return null;
@@ -512,7 +527,7 @@ function WorkerProfileTab({ onShowBadge, onSignOut }: { onShowBadge: () => void;
 
   return (
     <>
-      <PageTitle kicker="ARC-CORE · Account" title="My Profile" showMobileLogo />
+      <PageTitle kicker={t("ARC-CORE · Account", "ARC-CORE · Account")} title={t("My Profile", "Aking Profile")} showMobileLogo />
 
       <Card className="p-5">
         <div className="flex items-center gap-3.5">
@@ -534,21 +549,26 @@ function WorkerProfileTab({ onShowBadge, onSignOut }: { onShowBadge: () => void;
             <MapPin size={13} /> {settings.officeAddress}
           </p>
           <p className="flex items-center gap-2">
-            <Clock3 size={13} /> Shift {fmtTime(meCoreWorker.shiftStart)} – {fmtTime(meCoreWorker.shiftEnd)}
+            <Clock3 size={13} /> {t("Shift", "Shift")} {fmtTime(meCoreWorker.shiftStart)} – {fmtTime(meCoreWorker.shiftEnd)}
           </p>
           <p className="flex items-center gap-2">
             <ShieldCheck size={13} className={enrolled ? "text-gold-ink" : "text-clay-ink"} />
-            {enrolled ? `3D Face ID active (${meCoreWorker.faceDescriptors?.length ?? 1} samples)` : "3D Face ID not enrolled yet"}
+            {enrolled
+              ? t(
+                  `3D Face ID active (${meCoreWorker.faceDescriptors?.length ?? 1} samples)`,
+                  `Aktibo ang 3D Face ID (${meCoreWorker.faceDescriptors?.length ?? 1} sample)`,
+                )
+              : t("3D Face ID not enrolled yet", "Hindi pa naka-enroll ang 3D Face ID")}
           </p>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
           <PrimaryButton tone="hero" className="flex-1" onClick={onShowBadge}>
-            <QrCode size={16} /> View ID Badge
+            <QrCode size={16} /> {t("View ID Badge", "Tingnan ang ID Badge")}
           </PrimaryButton>
           {!enrolled && (
             <PrimaryButton tone="gold" className="flex-1" onClick={() => setEnrolling(true)}>
-              <ScanFace size={16} /> Enroll Face ID
+              <ScanFace size={16} /> {t("Enroll Face ID", "I-enroll ang Face ID")}
             </PrimaryButton>
           )}
         </div>
@@ -557,7 +577,7 @@ function WorkerProfileTab({ onShowBadge, onSignOut }: { onShowBadge: () => void;
           onClick={onSignOut}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-fg/[0.06] py-3 text-[13px] font-semibold text-fg/80 hover:bg-fg/10"
         >
-          <LogOut size={15} /> Sign out to ARC-TRACK launcher
+          <LogOut size={15} /> {t("Sign out to ARC-TRACK launcher", "Mag-sign out sa ARC-TRACK")}
         </button>
       </Card>
 

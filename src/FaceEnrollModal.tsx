@@ -12,16 +12,17 @@ import {
   type FacePoseMetrics,
   type LivenessProof,
 } from "./face";
+import { translateFaceHint, useLang } from "./i18n";
 import { PrimaryButton, Sheet } from "./ui";
 
 const REQUIRED_SAMPLES = 5;
 
 const ENROLL_STEPS = [
-  { label: "Look straight ahead", angled: false as const, dir: "center" as const },
-  { label: "Hold steady straight ahead", angled: false as const, dir: "center" as const },
-  { label: "Turn head slightly left ←", angled: true as const, dir: "turn-left" as const },
-  { label: "Turn head slightly right →", angled: true as const, dir: "turn-right" as const },
-  { label: "Look straight ahead to finish", angled: false as const, dir: "center" as const },
+  { label: "Look straight ahead", labelTl: "Tumingin nang diretso", angled: false as const, dir: "center" as const },
+  { label: "Hold steady straight ahead", labelTl: "Huwag gumalaw, tumingin diretso", angled: false as const, dir: "center" as const },
+  { label: "Turn head slightly left ←", labelTl: "Lumingon nang bahagya sa kaliwa ←", angled: true as const, dir: "turn-left" as const },
+  { label: "Turn head slightly right →", labelTl: "Lumingon nang bahagya sa kanan →", angled: true as const, dir: "turn-right" as const },
+  { label: "Look straight ahead to finish", labelTl: "Tumingin diretso para tapusin", angled: false as const, dir: "center" as const },
 ];
 
 export function FaceEnrollModal({
@@ -44,6 +45,7 @@ export function FaceEnrollModal({
   }) => Promise<void> | void;
   onClose: () => void;
 }) {
+  const { lang, t } = useLang();
   const cam = useCamera("user");
   const camRef = useRef(cam);
   camRef.current = cam;
@@ -231,6 +233,36 @@ export function FaceEnrollModal({
   const finalPrimary = isComplete ? selectMedoidDescriptor(frontalSamples) : null;
   const activeStep = ENROLL_STEPS[Math.min(samples.length, ENROLL_STEPS.length - 1)];
 
+  const displayHint = (() => {
+    if (lang !== "tl") return hint;
+    if (hint.includes("Hold steady in clear front lighting")) return "Huwag gumalaw sa maliwanag na ilaw…";
+    if (hint.includes("5-sample 3D biometric")) return "Nakuha na ang 5-sample na 3D Face ID!";
+    if (hint.includes("High-precision biometric template")) return "Nakuha na ang Face ID template mula sa larawan!";
+    if (hint.includes("Present a real 3D face")) return "Ipakita ang tunay mong mukha — hindi tinatanggap ang flat na larawan";
+    if (hint.includes("Look straight ahead inside the oval")) return "Tumingin nang diretso sa loob ng bilog…";
+    const m = /^(.+) · Sample (\d+\/\d+)$/.exec(hint);
+    if (m) {
+      const matched = ENROLL_STEPS.find((s) => s.label === m[1]);
+      if (matched) return `${matched.labelTl} · Kuha ${m[2]}`;
+    }
+    return translateFaceHint(hint, lang);
+  })();
+
+  const displaySpoof = (() => {
+    if (lang !== "tl" || !spoofWarning) return spoofWarning;
+    if (spoofWarning.includes("Face tracking interrupted")) return "Naputol ang pagsubaybay sa mukha — inuulit ang 3D enrollment";
+    if (spoofWarning.includes("Flat 2D photo")) return "May natukoy na 2D larawan o screen — gumamit ng tunay na mukha";
+    return translateFaceHint(spoofWarning, lang);
+  })();
+
+  const displayErr = (() => {
+    if (lang !== "tl" || !modelError) return modelError;
+    if (modelError.includes("neural network")) return "Hindi ma-load ang biometric model sa device.";
+    if (modelError.includes("No single clear")) return "Walang isang malinaw na mukha. Gumamit ng malinaw at maliwanag na larawan na may isang tao lang.";
+    if (modelError.includes("Could not process")) return "Hindi maproseso ang larawang ito.";
+    return modelError;
+  })();
+
   const handlePhotoUpload = async (file: File | undefined) => {
     if (!file || !allowPhotoUpload) return;
     setSaving(true);
@@ -283,9 +315,11 @@ export function FaceEnrollModal({
   const C = 2 * Math.PI * R;
 
   return (
-    <Sheet title={`Enroll 3D Face ID · ${personName}`} onClose={onClose} maxWidth="sm:max-w-md">
+    <Sheet title={t(`Enroll 3D Face ID · ${personName}`, `I-enroll ang 3D Face ID · ${personName}`)} onClose={onClose} maxWidth="sm:max-w-md">
       <p className="text-[13px] leading-relaxed text-fg/72">
-        Captures a 5-frame multi-angle 3D biometric bank on-device so only <strong>{personName}</strong> can pass Face ID verification.
+        {t("Captures a 5-frame multi-angle 3D biometric bank on-device so only", "Kumukuha ng 5-frame multi-angle na 3D Face ID sa device upang si")}{" "}
+        <strong>{personName}</strong>{" "}
+        {t("can pass Face ID verification.", "lamang ang makapasa sa Face ID verification.")}
       </p>
 
       <div className="mt-3.5">
@@ -294,10 +328,13 @@ export function FaceEnrollModal({
             <img src={capturedPhoto} alt={personName} className="h-full w-full object-cover" />
             <div className="absolute inset-x-3 bottom-3 flex items-center justify-between rounded-2xl bg-black/65 px-3.5 py-2.5 text-[12px] text-gold backdrop-blur">
               <span className="flex items-center gap-2 font-medium">
-                <ShieldCheck size={16} /> {samples.length}-sample {fromPhotoUpload ? "portrait" : "3D"} Face ID ready
+                <ShieldCheck size={16} />{" "}
+                {fromPhotoUpload
+                  ? t(`${samples.length}-sample portrait Face ID ready`, `Handa na ang ${samples.length}-sample Face ID mula sa larawan`)
+                  : t(`${samples.length}-sample 3D Face ID ready`, `Handa na ang ${samples.length}-sample 3D Face ID`)}
               </span>
               <button type="button" onClick={() => resetCapture()} className="text-[11px] text-on-hero/80 underline">
-                Retake
+                {t("Retake", "Ulitin")}
               </button>
             </div>
           </div>
@@ -307,7 +344,7 @@ export function FaceEnrollModal({
               <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-3.5 py-1.5 text-[12px] font-semibold text-on-accent shadow-lg">
                   {activeStep.dir === "turn-left" && <ArrowLeft size={14} />}
-                  {activeStep.label}
+                  {lang === "tl" ? activeStep.labelTl : activeStep.label}
                   {activeStep.dir === "turn-right" && <ArrowRight size={14} />}
                 </span>
               </div>
@@ -341,19 +378,22 @@ export function FaceEnrollModal({
             <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-2xl bg-black/65 px-3.5 py-2.5 text-[12px] text-on-hero backdrop-blur">
               {modelsLoading ? (
                 <span className="flex items-center gap-2">
-                  <Loader2 size={14} className="animate-spin text-gold" /> Loading high-precision 3D Face ID model…
+                  <Loader2 size={14} className="animate-spin text-gold" />{" "}
+                  {t("Loading high-precision 3D Face ID model…", "Nilo-load ang 3D Face ID model…")}
                 </span>
               ) : cam.state === "unavailable" ? (
                 <span className="text-on-hero/85">
-                  {allowPhotoUpload ? "Camera unavailable — upload an official portrait below" : "Live camera required for 3D Face ID enrollment"}
+                  {allowPhotoUpload
+                    ? t("Camera unavailable — upload an official portrait below", "Hindi magamit ang camera — mag-upload ng larawan sa ibaba")
+                    : t("Live camera required for 3D Face ID enrollment", "Kailangan ng live na camera para sa 3D Face ID enrollment")}
                 </span>
               ) : spoofWarning ? (
                 <span className="flex items-center gap-2 text-[#eaa98a]">
-                  <ShieldAlert size={15} className="shrink-0" /> {spoofWarning}
+                  <ShieldAlert size={15} className="shrink-0" /> {displaySpoof}
                 </span>
               ) : (
                 <span className="flex items-center gap-2">
-                  <ScanFace size={15} className="shrink-0 text-gold" /> {hint}
+                  <ScanFace size={15} className="shrink-0 text-gold" /> {displayHint}
                 </span>
               )}
               <span className="shrink-0 font-mono text-gold">{progress}%</span>
@@ -364,7 +404,7 @@ export function FaceEnrollModal({
 
       {modelError && (
         <p className="mt-2.5 flex items-center gap-2 rounded-2xl bg-clay/15 px-3.5 py-2.5 text-[12px] text-clay-ink">
-          <ShieldAlert size={15} className="shrink-0" /> {modelError}
+          <ShieldAlert size={15} className="shrink-0" /> {displayErr}
         </p>
       )}
 
@@ -381,7 +421,7 @@ export function FaceEnrollModal({
       <div className="mt-4 space-y-2.5">
         {isComplete && finalPrimary ? (
           <PrimaryButton tone="gold" disabled={saving} onClick={handleConfirm}>
-            <Check size={17} /> {saving ? "Saving Biometric Bank…" : "Save Enrolled Face ID"}
+            <Check size={17} /> {saving ? t("Saving Biometric Bank…", "Sine-save ang Face ID…") : t("Save Enrolled Face ID", "I-save ang Face ID")}
           </PrimaryButton>
         ) : allowPhotoUpload ? (
           <button
@@ -390,7 +430,7 @@ export function FaceEnrollModal({
             onClick={() => fileRef.current?.click()}
             className="flex w-full items-center justify-center gap-2 rounded-full bg-fg/[0.07] py-3 text-[13px] font-medium text-fg/85 hover:bg-fg/12 disabled:opacity-40"
           >
-            <ImageUp size={16} /> Enroll from official headshot photo (Admin only)
+            <ImageUp size={16} /> {t("Enroll from official headshot photo (Admin only)", "Mag-enroll gamit ang opisyal na larawan (Admin lang)")}
           </button>
         ) : null}
 
@@ -401,7 +441,7 @@ export function FaceEnrollModal({
             onClick={handleReset}
             className="flex w-full items-center justify-center gap-1.5 rounded-full bg-absent/15 py-2.5 text-[12px] font-medium text-absent-ink hover:bg-absent/25"
           >
-            <Trash2 size={14} /> Clear enrolled Face ID
+            <Trash2 size={14} /> {t("Clear enrolled Face ID", "Burahin ang naka-enroll na Face ID")}
           </button>
         )}
       </div>

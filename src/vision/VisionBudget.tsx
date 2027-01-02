@@ -36,7 +36,7 @@ import {
   type VisionReceipt,
   type VisionReceiptLine,
 } from "../data";
-import { useLang } from "../i18n";
+import { translateBomCategory, translateOcrStatus, useLang } from "../i18n";
 import { useStore } from "../store";
 import {
   Card,
@@ -196,7 +196,7 @@ export function BudgetAlertBanner({
 
 export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
   const { visionSupervisors, vision, settings, call, session } = useStore();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const isCeo = session?.kind === "ceo";
   const cur = settings.currency;
   const { summaries, overBudget, warnings, totalEstimated, totalActual } = useSiteBudgetSummaries();
@@ -334,10 +334,10 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                   </div>
                   <div className="mt-3 flex items-baseline justify-between font-mono text-[12px]">
                     <span>
-                      Spent: <strong className="text-fg">{fmtMoney(s.actualSpent, cur, 0)}</strong>
+                      {t("Spent:", "Nagastos:")} <strong className="text-fg">{fmtMoney(s.actualSpent, cur, 0)}</strong>
                     </span>
                     <span className="text-muted">
-                      Est: <strong className="text-fg">{fmtMoney(s.estimatedBudget, cur, 0)}</strong>
+                      {t("Est:", "Tantya:")} <strong className="text-fg">{fmtMoney(s.estimatedBudget, cur, 0)}</strong>
                     </span>
                   </div>
                   <div className="relative mt-2 h-2.5 overflow-hidden rounded-full bg-fg/[0.08]">
@@ -350,7 +350,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                     />
                     {s.estimatedBudget > 0 && (
                       <span
-                        title={`Alert threshold (${s.warnPercent}%)`}
+                        title={t(`Alert threshold (${s.warnPercent}%)`, `Limit ng abiso (${s.warnPercent}%)`)}
                         className="absolute bottom-0 top-0 w-0.5 bg-fg/40"
                         style={{ left: `${Math.min(99, s.warnPercent)}%` }}
                       />
@@ -358,10 +358,19 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                   </div>
                   <p className="mt-1.5 text-[11px] text-muted">
                     {s.status === "over-budget"
-                      ? `Overspent by ${fmtMoney(s.actualSpent - s.estimatedBudget, cur, 0)}`
+                      ? t(
+                          `Overspent by ${fmtMoney(s.actualSpent - s.estimatedBudget, cur, 0)}`,
+                          `Lampas ng ${fmtMoney(s.actualSpent - s.estimatedBudget, cur, 0)}`,
+                        )
                       : s.estimatedBudget > 0
-                        ? `${fmtMoney(s.remaining, cur, 0)} remaining before cap`
-                        : "Upload a BOM or set an estimated budget to track spending"}
+                        ? t(
+                            `${fmtMoney(s.remaining, cur, 0)} remaining before cap`,
+                            `${fmtMoney(s.remaining, cur, 0)} ang natitira sa badyet`,
+                          )
+                        : t(
+                            "Upload a BOM or set an estimated budget to track spending",
+                            "Mag-upload ng BOM o maglagay ng badyet para masubaybayan ang gastos",
+                          )}
                   </p>
                 </button>
               );
@@ -377,11 +386,12 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
-                  Active Site Budget · {activeSite.employeeNo}
+                  {t("Active Site Budget", "Aktibong Badyet ng Site")} · {activeSite.employeeNo}
                 </p>
                 <h2 className="mt-0.5 text-[22px] font-semibold tracking-tight">{activeSummary.siteName}</h2>
                 <p className="text-[12px] text-on-hero/70">
-                  {activeSite.siteAddress || "Field Site"} · Alert at {activeSummary.warnPercent}% of budget
+                  {activeSite.siteAddress || t("Field Site", "Site sa Field")} ·{" "}
+                  {t(`Alert at ${activeSummary.warnPercent}% of budget`, `Abiso sa ${activeSummary.warnPercent}% ng badyet`)}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -392,7 +402,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                     onClick={() => setBudgetCfgOpen(true)}
                     className="inline-flex items-center gap-1 rounded-full bg-on-hero/12 px-3 py-1.5 text-[12px] font-medium text-on-hero hover:bg-on-hero/20"
                   >
-                    <Settings2 size={13} /> Budget Cap
+                    <Settings2 size={13} /> {t("Budget Cap", "Limit ng Badyet")}
                   </button>
                 )}
               </div>
@@ -400,21 +410,25 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
 
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-2xl bg-on-hero/8 p-3">
-                <p className="text-[11px] text-on-hero/65">Estimated Budget</p>
+                <p className="text-[11px] text-on-hero/65">{t("Estimated Budget", "Tinatayang Badyet")}</p>
                 <p className="mt-0.5 font-mono text-[18px] font-semibold">{fmtMoney(activeSummary.estimatedBudget, cur, 0)}</p>
                 <p className="text-[10px] text-on-hero/55">
-                  {activeSummary.hasExplicitBudget ? `BOM sum: ${fmtMoney(activeSummary.bomEstimatedTotal, cur, 0)}` : "Auto-summed from BOM"}
+                  {activeSummary.hasExplicitBudget
+                    ? `${t("BOM sum:", "Kabuuan ng BOM:")} ${fmtMoney(activeSummary.bomEstimatedTotal, cur, 0)}`
+                    : t("Auto-summed from BOM", "Awtomatiko mula sa BOM")}
                 </p>
               </div>
               <div className="rounded-2xl bg-on-hero/8 p-3">
-                <p className="text-[11px] text-on-hero/65">Actual Spent</p>
+                <p className="text-[11px] text-on-hero/65">{t("Actual Spent", "Aktwal na Nagastos")}</p>
                 <p className="mt-0.5 font-mono text-[18px] font-semibold text-gold">{fmtMoney(activeSummary.actualSpent, cur, 0)}</p>
                 <p className="text-[10px] text-on-hero/55">
-                  {activeSummary.receiptCount} receipt{activeSummary.receiptCount === 1 ? "" : "s"}
+                  {activeSummary.receiptCount} {t(`receipt${activeSummary.receiptCount === 1 ? "" : "s"}`, "resibo")}
                 </p>
               </div>
               <div className="rounded-2xl bg-on-hero/8 p-3">
-                <p className="text-[11px] text-on-hero/65">{activeSummary.remaining < 0 ? "Over Budget By" : "Remaining"}</p>
+                <p className="text-[11px] text-on-hero/65">
+                  {activeSummary.remaining < 0 ? t("Over Budget By", "Lampas sa Badyet nang") : t("Remaining", "Natitira")}
+                </p>
                 <p
                   className={cx(
                     "mt-0.5 font-mono text-[18px] font-semibold",
@@ -423,13 +437,16 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                 >
                   {fmtMoney(Math.abs(activeSummary.remaining), cur, 0)}
                 </p>
-                <p className="text-[10px] text-on-hero/55">{activeSummary.utilizationPct.toFixed(1)}% of estimate</p>
+                <p className="text-[10px] text-on-hero/55">
+                  {activeSummary.utilizationPct.toFixed(1)}% {t("of estimate", "ng badyet")}
+                </p>
               </div>
               <div className="rounded-2xl bg-on-hero/8 p-3">
-                <p className="text-[11px] text-on-hero/65">Unbudgeted Spend</p>
+                <p className="text-[11px] text-on-hero/65">{t("Unbudgeted Spend", "Gastos na Wala sa BOM")}</p>
                 <p className="mt-0.5 font-mono text-[18px] font-semibold">{fmtMoney(activeSummary.unbudgetedSpent, cur, 0)}</p>
                 <p className="text-[10px] text-on-hero/55">
-                  {activeSummary.unbudgetedLines.length} non-BOM item{activeSummary.unbudgetedLines.length === 1 ? "" : "s"}
+                  {activeSummary.unbudgetedLines.length}{" "}
+                  {t(`non-BOM item${activeSummary.unbudgetedLines.length === 1 ? "" : "s"}`, "item na wala sa BOM")}
                 </p>
               </div>
             </div>
@@ -463,10 +480,10 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
               onChange={setSubTab}
               options={[
                 { value: "bom", label: `BOM (${siteBom.length})` },
-                { value: "receipts", label: `Receipts (${siteReceipts.length})` },
+                { value: "receipts", label: `${t("Receipts", "Mga Resibo")} (${siteReceipts.length})` },
                 {
                   value: "alerts",
-                  label: `Flags (${activeSummary.overBudgetItems.length + activeSummary.unbudgetedLines.length})`,
+                  label: `${t("Flags", "Mga Babala")} (${activeSummary.overBudgetItems.length + activeSummary.unbudgetedLines.length})`,
                 },
               ]}
             />
@@ -477,7 +494,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                   onClick={() => setBomEdit("new")}
                   className="inline-flex items-center gap-1 rounded-full bg-fg/[0.07] px-3.5 py-2 text-[12px] font-semibold hover:bg-fg/12"
                 >
-                  <Plus size={14} /> Add Material
+                  <Plus size={14} /> {t("Add Material", "Magdagdag ng Materyales")}
                 </button>
               </div>
             )}
@@ -486,8 +503,13 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
           {subTab === "bom" && (
             siteBom.length === 0 ? (
               <Empty icon={FileSpreadsheet}>
-                No Bill of Materials uploaded for {activeSummary.siteName} yet.{" "}
-                {isCeo ? "Click Upload BOM or Add Material to start tracking." : "Ask an executive to upload the site BOM."}
+                {t(
+                  `No Bill of Materials uploaded for ${activeSummary.siteName} yet.`,
+                  `Wala pang naka-upload na Bill of Materials para sa ${activeSummary.siteName}.`,
+                )}{" "}
+                {isCeo
+                  ? t("Click Upload BOM or Add Material to start tracking.", "Pindutin ang Mag-upload ng BOM o Magdagdag ng Materyales para magsimula.")
+                  : t("Ask an executive to upload the site BOM.", "Humingi sa ehekutibo ng upload ng BOM para sa site.")}
               </Empty>
             ) : (
               <Card className="overflow-hidden p-0">
@@ -495,14 +517,14 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                   <table className="w-full min-w-[680px] text-left text-[12px]">
                     <thead className="border-b border-line bg-fg/[0.03] font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
                       <tr>
-                        <th className="px-4 py-3">Material / Category</th>
-                        <th className="px-3 py-3 text-right">Est. Qty</th>
-                        <th className="px-3 py-3 text-right">Bought Qty</th>
-                        <th className="px-3 py-3 text-right">Est. Unit</th>
-                        <th className="px-3 py-3 text-right">Est. Total</th>
-                        <th className="px-3 py-3 text-right">Actual Spent</th>
-                        <th className="px-3 py-3 text-right">Variance</th>
-                        {isCeo && <th className="px-3 py-3 text-right">Actions</th>}
+                        <th className="px-4 py-3">{t("Material / Category", "Materyales / Kategorya")}</th>
+                        <th className="px-3 py-3 text-right">{t("Est. Qty", "Tantyang Dami")}</th>
+                        <th className="px-3 py-3 text-right">{t("Bought Qty", "Nabiling Dami")}</th>
+                        <th className="px-3 py-3 text-right">{t("Est. Unit", "Presyo/Piraso")}</th>
+                        <th className="px-3 py-3 text-right">{t("Est. Total", "Tantyang Kabuuan")}</th>
+                        <th className="px-3 py-3 text-right">{t("Actual Spent", "Aktwal na Gastos")}</th>
+                        <th className="px-3 py-3 text-right">{t("Variance", "Pagkakaiba")}</th>
+                        {isCeo && <th className="px-3 py-3 text-right">{t("Actions", "Aksyon")}</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -511,7 +533,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                           <td className="px-4 py-3">
                             <p className="font-semibold text-fg">{row.item.itemName}</p>
                             <p className="text-[11px] text-muted">
-                              {row.item.category}
+                              {translateBomCategory(row.item.category, lang)}
                               {row.item.notes ? ` · ${row.item.notes}` : ""}
                             </p>
                           </td>
@@ -524,7 +546,9 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                           <td className="px-3 py-3 text-right font-mono text-muted">
                             {fmtMoney(row.item.estimatedUnitCost, cur, 2)}
                             {row.avgActualUnitPrice != null && (
-                              <span className="block text-[10px] text-fg/70">avg {fmtMoney(row.avgActualUnitPrice, cur, 2)}</span>
+                              <span className="block text-[10px] text-fg/70">
+                                {t("avg", "prom.")} {fmtMoney(row.avgActualUnitPrice, cur, 2)}
+                              </span>
                             )}
                           </td>
                           <td className="px-3 py-3 text-right font-mono">{fmtMoney(row.item.estimatedTotal, cur, 0)}</td>
@@ -544,7 +568,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                                   type="button"
                                   onClick={() => setBomEdit(row.item)}
                                   className="rounded-full p-1.5 text-fg/65 hover:bg-fg/[0.08] hover:text-fg"
-                                  title="Edit material"
+                                  title={t("Edit material", "I-edit ang materyales")}
                                 >
                                   <Pencil size={13} />
                                 </button>
@@ -553,7 +577,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                                   disabled={busyId === row.item.id}
                                   onClick={() => deleteBomItem(row.item)}
                                   className="rounded-full p-1.5 text-absent-ink/75 hover:bg-absent/15"
-                                  title="Delete material"
+                                  title={t("Delete material", "Burahin ang materyales")}
                                 >
                                   <Trash2 size={13} />
                                 </button>
@@ -572,7 +596,9 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
           {subTab === "receipts" && (
             siteReceipts.length === 0 ? (
               <Empty icon={Receipt}>
-                No receipts scanned for {activeSummary.siteName} yet. Click <strong>Scan Receipt</strong> to scan a hardware receipt and match it to the BOM.
+                {t(`No receipts scanned for ${activeSummary.siteName} yet. Click`, `Wala pang na-scan na resibo para sa ${activeSummary.siteName}. Pindutin ang`)}{" "}
+                <strong>{t("Scan Receipt", "I-scan ang Resibo")}</strong>{" "}
+                {t("to scan a hardware receipt and match it to the BOM.", "para i-scan ang resibo at itugma sa BOM.")}
               </Empty>
             ) : (
               <div className="space-y-3">
@@ -591,8 +617,8 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                             )}
                           </div>
                           <p className="text-[12px] text-muted">
-                            {fmtDate(r.date, { month: "short", day: "numeric", year: "numeric" })} · Logged by{" "}
-                            {r.recordedByName || "Staff"} · {matchedCount}/{r.items.length} matched to BOM
+                            {fmtDate(r.date, { month: "short", day: "numeric", year: "numeric" })} · {t("Logged by", "Naitala ni")}{" "}
+                            {r.recordedByName || t("Staff", "Tauhan")} · {matchedCount}/{r.items.length} {t("matched to BOM", "tumugma sa BOM")}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -603,7 +629,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                               onClick={() => setPhotoPreview({ photoId: r.photoId!, title: `${r.vendor} · ${fmtDate(r.date)}` })}
                               className="inline-flex items-center gap-1 rounded-full bg-fg/[0.07] px-2.5 py-1 text-[11px] font-medium hover:bg-fg/12"
                             >
-                              <ImageIcon size={12} /> Photo
+                              <ImageIcon size={12} /> {t("Photo", "Larawan")}
                             </button>
                           )}
                           <button
@@ -611,7 +637,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                             disabled={busyId === r.id}
                             onClick={() => deleteReceipt(r)}
                             className="rounded-full p-1.5 text-absent-ink/80 hover:bg-absent/15"
-                            title="Delete receipt"
+                            title={t("Delete receipt", "Burahin ang resibo")}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -627,11 +653,11 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
                                 {line.quantity} × {fmtMoney(line.unitPrice, cur, 2)} ·{" "}
                                 {line.matchedBomName ? (
                                   <span className="font-medium text-gold-ink">
-                                    Matched BOM: {line.matchedBomName}
+                                    {t("Matched BOM:", "Tumugma sa BOM:")} {line.matchedBomName}
                                     {line.matchScore ? ` (${Math.round(line.matchScore * 100)}%)` : ""}
                                   </span>
                                 ) : (
-                                  <span className="font-medium text-clay-ink">Unbudgeted / Not in BOM</span>
+                                  <span className="font-medium text-clay-ink">{t("Unbudgeted / Not in BOM", "Wala sa Badyet / Wala sa BOM")}</span>
                                 )}
                               </p>
                             </div>
@@ -649,24 +675,31 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
           {subTab === "alerts" && (
             <div className="space-y-4">
               {activeSummary.overBudgetItems.length === 0 && activeSummary.unbudgetedLines.length === 0 ? (
-                <Empty icon={CheckCircle2}>No over-budget materials or unbudgeted receipt items on {activeSummary.siteName}.</Empty>
+                <Empty icon={CheckCircle2}>
+                  {t(
+                    `No over-budget materials or unbudgeted receipt items on ${activeSummary.siteName}.`,
+                    `Walang lagpas sa badyet o wala sa BOM na item sa ${activeSummary.siteName}.`,
+                  )}
+                </Empty>
               ) : (
                 <>
                   {activeSummary.overBudgetItems.length > 0 && (
                     <Card className="p-4">
-                      <SectionTitle>BOM Materials Over Estimate ({activeSummary.overBudgetItems.length})</SectionTitle>
+                      <SectionTitle>{t("BOM Materials Over Estimate", "Materyales na Lampas sa Tantya")} ({activeSummary.overBudgetItems.length})</SectionTitle>
                       <div className="space-y-2">
                         {activeSummary.overBudgetItems.map((row) => (
                           <div key={row.item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-absent/10 px-3.5 py-2.5 text-[12px]">
                             <div>
                               <p className="font-semibold text-absent-ink">{row.item.itemName}</p>
                               <p className="text-muted">
-                                Qty: {row.actualQty} / {row.item.estimatedQty} {row.item.unit} · Cost: {fmtMoney(row.actualSpent, cur, 0)} /{" "}
+                                {t("Qty:", "Dami:")} {row.actualQty} / {row.item.estimatedQty} {row.item.unit} · {t("Cost:", "Gastos:")} {fmtMoney(row.actualSpent, cur, 0)} /{" "}
                                 {fmtMoney(row.item.estimatedTotal, cur, 0)}
                               </p>
                             </div>
                             <span className="rounded-full bg-absent/20 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-absent-ink">
-                              {row.varianceCost < 0 ? `Over by ${fmtMoney(Math.abs(row.varianceCost), cur, 0)}` : "Qty exceeded"}
+                              {row.varianceCost < 0
+                                ? t(`Over by ${fmtMoney(Math.abs(row.varianceCost), cur, 0)}`, `Sobra ng ${fmtMoney(Math.abs(row.varianceCost), cur, 0)}`)
+                                : t("Qty exceeded", "Lumampas sa dami")}
                             </span>
                           </div>
                         ))}
@@ -676,7 +709,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
 
                   {activeSummary.unbudgetedLines.length > 0 && (
                     <Card className="p-4">
-                      <SectionTitle>Unbudgeted / Non-BOM Purchases ({activeSummary.unbudgetedLines.length})</SectionTitle>
+                      <SectionTitle>{t("Unbudgeted / Non-BOM Purchases", "Mga Biniling Wala sa BOM")} ({activeSummary.unbudgetedLines.length})</SectionTitle>
                       <div className="space-y-2">
                         {activeSummary.unbudgetedLines.map((u) => (
                           <div key={u.line.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-clay/12 px-3.5 py-2.5 text-[12px]">
@@ -728,6 +761,7 @@ export function VisionBudgetTab({ lockedSiteId }: { lockedSiteId?: string }) {
 
 function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; currency: string; onClose: () => void }) {
   const { call } = useStore();
+  const { lang, t } = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
   const [rawText, setRawText] = useState("");
   const [mode, setMode] = useState<"replace" | "append">("replace");
@@ -750,7 +784,7 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
   };
 
   const submit = async () => {
-    if (preview.length === 0) return setErr("Upload a CSV/JSON file or paste BOM rows first.");
+    if (preview.length === 0) return setErr(t("Upload a CSV/JSON file or paste BOM rows first.", "Mag-upload muna ng CSV/JSON o mag-paste ng BOM."));
     setBusy(true);
     setErr("");
     try {
@@ -763,13 +797,13 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
       });
       onClose();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not import BOM");
+      setErr(e instanceof Error ? e.message : t("Could not import BOM", "Hindi ma-import ang BOM"));
       setBusy(false);
     }
   };
 
   return (
-    <Sheet title={`Upload BOM · ${site.siteName || site.name}`} onClose={onClose} maxWidth="sm:max-w-2xl">
+    <Sheet title={`${t("Upload BOM", "Mag-upload ng BOM")} · ${site.siteName || site.name}`} onClose={onClose} maxWidth="sm:max-w-2xl">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -777,14 +811,14 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
             onClick={() => fileRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-full bg-hero px-4 py-2 text-[12px] font-semibold text-on-hero hover:brightness-110"
           >
-            <Upload size={14} className="text-gold" /> Choose CSV / JSON File
+            <Upload size={14} className="text-gold" /> {t("Choose CSV / JSON File", "Pumili ng CSV / JSON File")}
           </button>
           <button
             type="button"
             onClick={downloadTemplate}
             className="inline-flex items-center gap-1.5 rounded-full bg-fg/[0.07] px-3.5 py-2 text-[12px] font-semibold hover:bg-fg/12"
           >
-            <Download size={14} /> Download CSV Template
+            <Download size={14} /> {t("Download CSV Template", "I-download ang Template")}
           </button>
           <input
             ref={fileRef}
@@ -801,7 +835,12 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
           />
         </div>
 
-        <Field label="Or paste BOM rows from Excel / Google Sheets (Item, Category, Unit, Qty, Unit Cost, Total)">
+        <Field
+          label={t(
+            "Or paste BOM rows from Excel / Google Sheets (Item, Category, Unit, Qty, Unit Cost, Total)",
+            "O i-paste ang mga hilera ng BOM mula sa Excel / Sheets (Item, Kategorya, Unit, Dami, Presyo, Kabuuan)",
+          )}
+        >
           <textarea
             rows={5}
             value={rawText}
@@ -812,24 +851,24 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
         </Field>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="Import mode">
+          <Field label={t("Import mode", "Paraan ng pag-import")}>
             <select value={mode} onChange={(e) => setMode(e.target.value as "replace" | "append")} className={inputCls}>
-              <option value="replace">Replace existing site BOM</option>
-              <option value="append">Append to existing BOM</option>
+              <option value="replace">{t("Replace existing site BOM", "Palitan ang kasalukuyang BOM")}</option>
+              <option value="append">{t("Append to existing BOM", "Idagdag sa kasalukuyang BOM")}</option>
             </select>
           </Field>
-          <Field label={`Site budget cap (optional, ${currency})`}>
+          <Field label={`${t("Site budget cap (optional,", "Limit ng badyet (opsyonal,")} ${currency})`}>
             <input
               type="number"
               min={0}
               step="any"
               value={customBudget}
               onChange={(e) => setCustomBudget(e.target.value)}
-              placeholder={previewTotal > 0 ? `Auto (${previewTotal})` : "Auto from BOM"}
+              placeholder={previewTotal > 0 ? `${t("Auto", "Awtomatiko")} (${previewTotal})` : t("Auto from BOM", "Awtomatiko sa BOM")}
               className={cx(inputCls, "font-mono")}
             />
           </Field>
-          <Field label="Alert warning at (%)">
+          <Field label={t("Alert warning at (%)", "Babala sa (%)")}>
             <input
               type="number"
               min={10}
@@ -844,14 +883,18 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
         {preview.length > 0 && (
           <div className="rounded-2xl border border-line bg-fg/[0.02] p-3">
             <div className="mb-2 flex items-center justify-between text-[12px]">
-              <span className="font-semibold">Preview ({preview.length} materials parsed)</span>
-              <span className="font-mono font-semibold text-gold-ink">Est. Total: {fmtMoney(previewTotal, currency, 2)}</span>
+              <span className="font-semibold">
+                {t(`Preview (${preview.length} materials parsed)`, `Silip (${preview.length} materyales na nabasa)`)}
+              </span>
+              <span className="font-mono font-semibold text-gold-ink">
+                {t("Est. Total:", "Tantyang Kabuuan:")} {fmtMoney(previewTotal, currency, 2)}
+              </span>
             </div>
             <div className="max-h-44 overflow-y-auto divide-y divide-line text-[11px]">
               {preview.slice(0, 30).map((row: ParsedBomRow, idx) => (
                 <div key={idx} className="flex items-center justify-between gap-2 py-1.5">
                   <span className="truncate font-medium">
-                    {row.itemName} <span className="text-muted">({row.category})</span>
+                    {row.itemName} <span className="text-muted">({translateBomCategory(row.category, lang)})</span>
                   </span>
                   <span className="shrink-0 font-mono text-muted">
                     {row.estimatedQty} {row.unit} × {fmtMoney(row.estimatedUnitCost, currency, 0)} ={" "}
@@ -859,7 +902,11 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
                   </span>
                 </div>
               ))}
-              {preview.length > 30 && <p className="pt-1.5 text-center text-muted">+ {preview.length - 30} more rows…</p>}
+              {preview.length > 30 && (
+                <p className="pt-1.5 text-center text-muted">
+                  + {preview.length - 30} {t("more rows…", "pang hilera…")}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -867,7 +914,9 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
         <ErrorNote>{err}</ErrorNote>
 
         <PrimaryButton tone="gold" disabled={busy || preview.length === 0} onClick={submit}>
-          {busy ? "Importing BOM…" : `Import ${preview.length} BOM Material${preview.length === 1 ? "" : "s"}`}
+          {busy
+            ? t("Importing BOM…", "Ini-import ang BOM…")
+            : t(`Import ${preview.length} BOM Material${preview.length === 1 ? "" : "s"}`, `I-import ang ${preview.length} Materyales`)}
         </PrimaryButton>
       </div>
     </Sheet>
@@ -878,6 +927,7 @@ function UploadBomSheet({ site, currency, onClose }: { site: VisionPerson; curre
 
 function BomItemSheet({ site, item, onClose }: { site: VisionPerson; item: VisionBomItem | null; onClose: () => void }) {
   const { call } = useStore();
+  const { lang, t } = useLang();
   const [itemName, setItemName] = useState(item?.itemName ?? "");
   const [category, setCategory] = useState(item?.category ?? "Masonry & Concrete");
   const [unit, setUnit] = useState(item?.unit ?? "pcs");
@@ -891,7 +941,7 @@ function BomItemSheet({ site, item, onClose }: { site: VisionPerson; item: Visio
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!itemName.trim()) return setErr("Enter a material name.");
+    if (!itemName.trim()) return setErr(t("Enter a material name.", "Ilagay ang pangalan ng materyales."));
     setBusy(true);
     setErr("");
     try {
@@ -909,48 +959,49 @@ function BomItemSheet({ site, item, onClose }: { site: VisionPerson; item: Visio
       else await call("/api/vision/bom", "POST", payload);
       onClose();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : "Could not save BOM item");
+      setErr(ex instanceof Error ? ex.message : t("Could not save BOM item", "Hindi ma-save ang item sa BOM"));
       setBusy(false);
     }
   };
 
   return (
-    <Sheet title={item ? "Edit BOM Material" : "Add BOM Material"} onClose={onClose} maxWidth="sm:max-w-md">
+    <Sheet title={item ? t("Edit BOM Material", "I-edit ang Materyales") : t("Add BOM Material", "Magdagdag sa BOM")} onClose={onClose} maxWidth="sm:max-w-md">
       <form onSubmit={save} className="space-y-3.5">
-        <Field label="Material name">
-          <input required value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder="e.g. Portland Cement (40kg)" className={inputCls} />
+        <Field label={t("Material name", "Pangalan ng materyales")}>
+          <input required value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={t("e.g. Portland Cement (40kg)", "hal. Portland Cement (40kg)")} className={inputCls} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Category">
+          <Field label={t("Category", "Kategorya")}>
             <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
               {BOM_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {translateBomCategory(c, lang)}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Unit">
-            <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="bags, pcs, sheets…" className={inputCls} />
+          <Field label={t("Unit", "Yunit")}>
+            <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder={t("bags, pcs, sheets…", "sako, piraso, sheet…")} className={inputCls} />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Estimated quantity">
+          <Field label={t("Estimated quantity", "Tantyang dami")}>
             <input type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} className={cx(inputCls, "font-mono")} />
           </Field>
-          <Field label="Estimated unit cost">
+          <Field label={t("Estimated unit cost", "Presyo bawat yunit")}>
             <input type="number" min={0} step="any" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} className={cx(inputCls, "font-mono")} />
           </Field>
         </div>
-        <Field label="Notes (optional)">
-          <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Specs, brand, grade…" className={inputCls} />
+        <Field label={t("Notes (optional)", "Mga tala (opsyonal)")}>
+          <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Specs, brand, grade…", "Klase, brand, sukat…")} className={inputCls} />
         </Field>
         <p className="rounded-2xl bg-fg/[0.04] px-3.5 py-2 font-mono text-[12px]">
-          Estimated Line Total: <strong>{total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+          {t("Estimated Line Total:", "Tantyang Kabuuan:")}{" "}
+          <strong>{total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
         </p>
         <ErrorNote>{err}</ErrorNote>
         <PrimaryButton type="submit" tone="gold" disabled={busy}>
-          {busy ? "Saving…" : item ? "Save changes" : "Add to BOM"}
+          {busy ? t("Saving…", "Sine-save…") : item ? t("Save changes", "I-save ang pagbabago") : t("Add to BOM", "Idagdag sa BOM")}
         </PrimaryButton>
       </form>
     </Sheet>
@@ -971,6 +1022,7 @@ function BudgetSettingsSheet({
   onClose: () => void;
 }) {
   const { call } = useStore();
+  const { t } = useLang();
   const [estimatedBudget, setEstimatedBudget] = useState(site.estimatedBudget ? String(site.estimatedBudget) : "");
   const [warnPercent, setWarnPercent] = useState(String(summary.warnPercent));
   const [busy, setBusy] = useState(false);
@@ -987,15 +1039,20 @@ function BudgetSettingsSheet({
       });
       onClose();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : "Could not update budget settings");
+      setErr(ex instanceof Error ? ex.message : t("Could not update budget settings", "Hindi ma-update ang badyet"));
       setBusy(false);
     }
   };
 
   return (
-    <Sheet title={`Budget Settings · ${summary.siteName}`} onClose={onClose} maxWidth="sm:max-w-md">
+    <Sheet title={`${t("Budget Settings", "Mga Setting ng Badyet")} · ${summary.siteName}`} onClose={onClose} maxWidth="sm:max-w-md">
       <form onSubmit={save} className="space-y-4">
-        <Field label={`Estimated Site Budget (${currency}) — leave blank to auto-sum BOM (${fmtMoney(summary.bomEstimatedTotal, currency, 0)})`}>
+        <Field
+          label={t(
+            `Estimated Site Budget (${currency}) — leave blank to auto-sum BOM (${fmtMoney(summary.bomEstimatedTotal, currency, 0)})`,
+            `Tinatayang Badyet (${currency}) — iwanang blangko para awtomatikong kunin sa BOM (${fmtMoney(summary.bomEstimatedTotal, currency, 0)})`,
+          )}
+        >
           <input
             type="number"
             min={0}
@@ -1006,7 +1063,7 @@ function BudgetSettingsSheet({
             className={cx(inputCls, "font-mono")}
           />
         </Field>
-        <Field label="Executive Warning Notifier Threshold (%)">
+        <Field label={t("Executive Warning Notifier Threshold (%)", "Antas ng Babala sa Badyet (%)")}>
           <input
             type="number"
             min={10}
@@ -1017,12 +1074,14 @@ function BudgetSettingsSheet({
           />
         </Field>
         <p className="text-[12px] text-muted">
-          Executives will see a <strong>Near Limit</strong> alert once actual spend reaches {warnPercent || 80}% of the budget, and an{" "}
-          <strong>Over Budget</strong> alert past 100%.
+          {t("Executives will see a", "Makikita ng ehekutibo ang abisong")}{" "}
+          <strong>{t("Near Limit", "Malapit sa Limit")}</strong>{" "}
+          {t(`alert once actual spend reaches ${warnPercent || 80}% of the budget, and an`, `kapag umabot sa ${warnPercent || 80}% ang gastos, at`)}{" "}
+          <strong>{t("Over Budget", "Lagpas sa Badyet")}</strong> {t("alert past 100%.", "kapag lumampas sa 100%.")}
         </p>
         <ErrorNote>{err}</ErrorNote>
         <PrimaryButton type="submit" tone="gold" disabled={busy}>
-          {busy ? "Saving…" : "Save Budget Settings"}
+          {busy ? t("Saving…", "Sine-save…") : t("Save Budget Settings", "I-save ang Badyet")}
         </PrimaryButton>
       </form>
     </Sheet>
@@ -1045,6 +1104,7 @@ function ReceiptScannerSheet({
   onClose: () => void;
 }) {
   const { call } = useStore();
+  const { lang, t } = useLang();
   const [mode, setMode] = useState<"camera" | "upload" | "manual">("upload");
   const cam = useCamera("environment");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -1085,10 +1145,15 @@ function ReceiptScannerSheet({
         setItems([
           { id: `rl-${uid()}`, scannedName: "", quantity: 1, unitPrice: 0, lineTotal: 0 },
         ]);
-        setErr("OCR read the receipt text, but couldn't auto-split line items. Review raw OCR text or enter items below.");
+        setErr(
+          t(
+            "OCR read the receipt text, but couldn't auto-split line items. Review raw OCR text or enter items below.",
+            "Nabasa ng OCR ang resibo pero hindi maihiwalay ang bawat item. Suriin ang teksto o ilagay ang mga item sa ibaba.",
+          ),
+        );
       }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not scan receipt image");
+      setErr(e instanceof Error ? e.message : t("Could not scan receipt image", "Hindi ma-scan ang larawan ng resibo"));
     } finally {
       setScanning(false);
     }
@@ -1097,7 +1162,7 @@ function ReceiptScannerSheet({
   const captureFromCamera = () => {
     const v = cam.videoRef.current;
     if (!v || !v.videoWidth) {
-      setErr("Camera not ready yet. You can also switch to Upload Photo.");
+      setErr(t("Camera not ready yet. You can also switch to Upload Photo.", "Hindi pa handa ang camera. Puwede ring lumipat sa Mag-upload ng Larawan."));
       return;
     }
     const c = document.createElement("canvas");
@@ -1124,7 +1189,12 @@ function ReceiptScannerSheet({
     if (parsed.date) setDate(parsed.date);
     if (parsed.receiptNo && !receiptNo) setReceiptNo(parsed.receiptNo);
     if (parsed.items.length === 0) {
-      setErr("No priced items detected. Use format like: '10 Portland Cement 40kg 265.00' or add rows below.");
+      setErr(
+        t(
+          "No priced items detected. Use format like: '10 Portland Cement 40kg 265.00' or add rows below.",
+          "Walang nakitang item na may presyo. Gamitin ang format na: '10 Portland Cement 40kg 265.00' o magdagdag sa ibaba.",
+        ),
+      );
       return;
     }
     setErr("");
@@ -1164,14 +1234,14 @@ function ReceiptScannerSheet({
 
   const saveReceipt = async () => {
     const valid = items.filter((l) => l.scannedName.trim().length > 0 && l.lineTotal > 0);
-    if (valid.length === 0) return setErr("Add at least one item with a name and price.");
+    if (valid.length === 0) return setErr(t("Add at least one item with a name and price.", "Magdagdag ng kahit isang item na may pangalan at presyo."));
     setBusy(true);
     setErr("");
     try {
       await call("/api/vision/receipts", "POST", {
         siteId: site.id,
         date,
-        vendor: vendor.trim() || "Hardware Supplier",
+        vendor: vendor.trim() || t("Hardware Supplier", "Tindahan ng Hardware"),
         receiptNo: receiptNo.trim() || undefined,
         photo: photo || undefined,
         rawOcrText: rawText || undefined,
@@ -1186,21 +1256,21 @@ function ReceiptScannerSheet({
       });
       onClose();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not save receipt");
+      setErr(e instanceof Error ? e.message : t("Could not save receipt", "Hindi ma-save ang resibo"));
       setBusy(false);
     }
   };
 
   return (
-    <Sheet title={`Receipt Scanner · ${summary.siteName}`} onClose={onClose} maxWidth="sm:max-w-2xl">
+    <Sheet title={`${t("Receipt Scanner", "Scanner ng Resibo")} · ${summary.siteName}`} onClose={onClose} maxWidth="sm:max-w-2xl">
       <div className="space-y-4">
         <Segmented
           value={mode}
           onChange={setMode}
           options={[
-            { value: "upload", label: "Upload Photo" },
-            { value: "camera", label: "Live Camera" },
-            { value: "manual", label: "Paste / Manual" },
+            { value: "upload", label: t("Upload Photo", "Mag-upload") },
+            { value: "camera", label: t("Live Camera", "Camera") },
+            { value: "manual", label: t("Paste / Manual", "I-paste / Manwal") },
           ]}
         />
 
@@ -1209,22 +1279,25 @@ function ReceiptScannerSheet({
             <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFilePick} />
             {photo ? (
               <div className="space-y-3">
-                <img src={photo} alt="Scanned receipt" className="mx-auto max-h-48 rounded-xl object-contain ring-1 ring-line" />
+                <img src={photo} alt={t("Scanned receipt", "Na-scan na resibo")} className="mx-auto max-h-48 rounded-xl object-contain ring-1 ring-line" />
                 <button
                   type="button"
                   disabled={scanning}
                   onClick={() => fileRef.current?.click()}
                   className="inline-flex items-center gap-1.5 rounded-full bg-fg/[0.08] px-4 py-2 text-[12px] font-semibold hover:bg-fg/14"
                 >
-                  <Upload size={14} /> Scan Another Photo
+                  <Upload size={14} /> {t("Scan Another Photo", "Mag-scan ng Ibang Larawan")}
                 </button>
               </div>
             ) : (
               <div className="space-y-2.5">
                 <ScanLine size={28} className="mx-auto text-gold-ink" />
-                <p className="text-[13px] font-medium">Upload or snap a hardware receipt</p>
+                <p className="text-[13px] font-medium">{t("Upload or snap a hardware receipt", "Mag-upload o kumuha ng larawan ng resibo")}</p>
                 <p className="text-[11px] text-muted">
-                  On-device OCR extracts item names, quantities &amp; prices and matches them against your {bomItems.length} BOM materials.
+                  {t(
+                    `On-device OCR extracts item names, quantities & prices and matches them against your ${bomItems.length} BOM materials.`,
+                    `Kinukuha ng OCR ang pangalan, dami, at presyo ng mga item at itinutugma sa ${bomItems.length} materyales ng BOM.`,
+                  )}
                 </p>
                 <button
                   type="button"
@@ -1232,7 +1305,7 @@ function ReceiptScannerSheet({
                   onClick={() => fileRef.current?.click()}
                   className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-[13px] font-semibold text-on-accent"
                 >
-                  <Upload size={15} /> Select Receipt Image
+                  <Upload size={15} /> {t("Select Receipt Image", "Pumili ng Larawan ng Resibo")}
                 </button>
               </div>
             )}
@@ -1244,18 +1317,18 @@ function ReceiptScannerSheet({
             <CameraFeed cam={cam} className="aspect-[4/3] w-full rounded-2xl">
               <div className="pointer-events-none absolute inset-4 rounded-2xl border-2 border-dashed border-gold/75" />
               <span className="absolute bottom-3 left-3 z-20 rounded-full bg-black/50 px-2.5 py-1 font-mono text-[10px] font-medium text-on-hero backdrop-blur">
-                Receipt OCR · Rear Camera
+                {t("Receipt OCR · Rear Camera", "OCR ng Resibo · Rear Camera")}
               </span>
             </CameraFeed>
             <PrimaryButton tone="gold" disabled={scanning || cam.state !== "live"} onClick={captureFromCamera}>
-              <Camera size={16} /> Capture &amp; Scan Receipt
+              <Camera size={16} /> {t("Capture & Scan Receipt", "Kunan at I-scan ang Resibo")}
             </PrimaryButton>
           </div>
         )}
 
         {mode === "manual" && (
           <div className="space-y-2">
-            <Field label="Paste receipt text (optional) — or add items directly below">
+            <Field label={t("Paste receipt text (optional) — or add items directly below", "I-paste ang teksto ng resibo (opsyonal) — o magdagdag ng item sa ibaba")}>
               <textarea
                 rows={4}
                 value={rawText}
@@ -1269,7 +1342,7 @@ function ReceiptScannerSheet({
               onClick={parseManualText}
               className="inline-flex items-center gap-1.5 rounded-full bg-hero px-4 py-2 text-[12px] font-semibold text-on-hero"
             >
-              <Sparkles size={13} className="text-gold" /> Parse &amp; Match to BOM
+              <Sparkles size={13} className="text-gold" /> {t("Parse & Match to BOM", "Basahin at Itugma sa BOM")}
             </button>
           </div>
         )}
@@ -1278,7 +1351,10 @@ function ReceiptScannerSheet({
           <div className="rounded-2xl bg-gold/15 p-3.5">
             <div className="flex items-center justify-between text-[12px] font-semibold text-gold-ink">
               <span className="inline-flex items-center gap-2">
-                <Loader2 size={14} className="animate-spin" /> {scanStatus || "Scanning receipt…"}
+                <Loader2 size={14} className="animate-spin" />{" "}
+                {scanStatus
+                  ? translateOcrStatus(scanStatus === "Preparing receipt…" ? "Enhancing receipt image…" : scanStatus, lang)
+                  : t("Scanning receipt…", "Ini-scan ang resibo…")}
               </span>
               <span className="font-mono">{scanPct}%</span>
             </div>
@@ -1289,13 +1365,13 @@ function ReceiptScannerSheet({
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="Supplier / Store">
-            <input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="e.g. Wilcon Depot" className={inputCls} />
+          <Field label={t("Supplier / Store", "Tindahan / Supplier")}>
+            <input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder={t("e.g. Wilcon Depot", "hal. Wilcon Depot")} className={inputCls} />
           </Field>
-          <Field label="Receipt Date">
+          <Field label={t("Receipt Date", "Petsa ng Resibo")}>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cx(inputCls, "font-mono")} />
           </Field>
-          <Field label="OR / SI # (optional)">
+          <Field label={t("OR / SI # (optional)", "OR / SI # (opsyonal)")}>
             <input value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} placeholder="SI-40912" className={cx(inputCls, "font-mono")} />
           </Field>
         </div>
@@ -1304,12 +1380,12 @@ function ReceiptScannerSheet({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              Receipt Items &amp; BOM Matches ({items.length})
+              {t("Receipt Items & BOM Matches", "Mga Item sa Resibo at Tugma sa BOM")} ({items.length})
             </span>
             <div className="flex items-center gap-2">
               {rawText && (
                 <button type="button" onClick={() => setShowRaw((s) => !s)} className="inline-flex items-center gap-1 text-[11px] font-medium text-muted hover:text-fg">
-                  <FileText size={12} /> {showRaw ? "Hide OCR text" : "View OCR text"}
+                  <FileText size={12} /> {showRaw ? t("Hide OCR text", "Itago ang OCR") : t("View OCR text", "Tingnan ang OCR")}
                 </button>
               )}
               <button
@@ -1317,7 +1393,7 @@ function ReceiptScannerSheet({
                 onClick={addEmptyLine}
                 className="inline-flex items-center gap-1 rounded-full bg-fg/[0.07] px-3 py-1 text-[11px] font-semibold hover:bg-fg/12"
               >
-                <Plus size={12} /> Add Item
+                <Plus size={12} /> {t("Add Item", "Magdagdag")}
               </button>
             </div>
           </div>
@@ -1330,7 +1406,9 @@ function ReceiptScannerSheet({
 
           {items.length === 0 ? (
             <p className="rounded-2xl bg-fg/[0.03] px-4 py-3 text-[12px] text-muted">
-              Scan a receipt photo above or click <strong>Add Item</strong> to log materials and match them to your BOM.
+              {t("Scan a receipt photo above or click", "Mag-scan ng resibo sa itaas o pindutin ang")}{" "}
+              <strong>{t("Add Item", "Magdagdag")}</strong>{" "}
+              {t("to log materials and match them to your BOM.", "para itala ang mga materyales at itugma sa BOM.")}
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -1342,21 +1420,21 @@ function ReceiptScannerSheet({
                       <input
                         value={line.scannedName}
                         onChange={(e) => updateLine(line.id, { scannedName: e.target.value }, true)}
-                        placeholder="Scanned item name"
+                        placeholder={t("Scanned item name", "Pangalan ng item")}
                         className={cx(inputCls, "py-2 text-[13px]")}
                       />
                       <button
                         type="button"
                         onClick={() => removeLine(line.id)}
                         className="shrink-0 rounded-full p-2 text-absent-ink/80 hover:bg-absent/15"
-                        title="Remove line"
+                        title={t("Remove line", "Tanggalin")}
                       >
                         <Trash2 size={14} />
                       </button>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <label className="text-[10px] font-medium text-muted">
-                        Qty
+                        {t("Qty", "Dami")}
                         <input
                           type="number"
                           min={0}
@@ -1367,7 +1445,7 @@ function ReceiptScannerSheet({
                         />
                       </label>
                       <label className="text-[10px] font-medium text-muted">
-                        Unit Price ({currency})
+                        {t("Unit Price", "Presyo/Piraso")} ({currency})
                         <input
                           type="number"
                           min={0}
@@ -1378,7 +1456,7 @@ function ReceiptScannerSheet({
                         />
                       </label>
                       <label className="text-[10px] font-medium text-muted">
-                        Line Total ({currency})
+                        {t("Line Total", "Kabuuan")} ({currency})
                         <input
                           type="number"
                           min={0}
@@ -1398,11 +1476,12 @@ function ReceiptScannerSheet({
                       >
                         {matchedBom ? (
                           <>
-                            <Check size={11} /> BOM Match{line.matchScore ? ` · ${Math.round(line.matchScore * 100)}%` : ""}
+                            <Check size={11} /> {t("BOM Match", "Tugma sa BOM")}
+                            {line.matchScore ? ` · ${Math.round(line.matchScore * 100)}%` : ""}
                           </>
                         ) : (
                           <>
-                            <AlertTriangle size={11} /> Unbudgeted
+                            <AlertTriangle size={11} /> {t("Unbudgeted", "Wala sa BOM")}
                           </>
                         )}
                       </span>
@@ -1419,10 +1498,10 @@ function ReceiptScannerSheet({
                         }}
                         className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-2.5 py-1 text-[11px]"
                       >
-                        <option value="__none__">— Not in BOM (Unbudgeted Expense) —</option>
+                        <option value="__none__">{t("— Not in BOM (Unbudgeted Expense) —", "— Wala sa BOM (Gastos na Wala sa Badyet) —")}</option>
                         {bomItems.map((b) => (
                           <option key={b.id} value={b.id}>
-                            {b.itemName} (Est: {b.estimatedQty} {b.unit} @ {fmtMoney(b.estimatedUnitCost, currency, 0)})
+                            {b.itemName} ({t("Est", "Tantya")}: {b.estimatedQty} {b.unit} @ {fmtMoney(b.estimatedUnitCost, currency, 0)})
                           </option>
                         ))}
                       </select>
@@ -1447,17 +1526,21 @@ function ReceiptScannerSheet({
             )}
           >
             <div className="flex items-center justify-between font-semibold">
-              <span>Receipt Total</span>
+              <span>{t("Receipt Total", "Kabuuan ng Resibo")}</span>
               <span className="font-mono text-[15px]">{fmtMoney(receiptTotal, currency, 2)}</span>
             </div>
             {summary.estimatedBudget > 0 && (
               <p className="mt-1 text-[11px]">
-                Projected site spend: <strong>{fmtMoney(projectedSpent, currency, 0)}</strong> / {fmtMoney(summary.estimatedBudget, currency, 0)} ({projectedPct}%)
+                {t("Projected site spend:", "Inaasahang kabuuang gastos:")}{" "}
+                <strong>{fmtMoney(projectedSpent, currency, 0)}</strong> / {fmtMoney(summary.estimatedBudget, currency, 0)} ({projectedPct}%)
                 {projectedSpent > summary.estimatedBudget
-                  ? ` — Exceeds budget by ${fmtMoney(projectedSpent - summary.estimatedBudget, currency, 0)}!`
+                  ? t(
+                      ` — Exceeds budget by ${fmtMoney(projectedSpent - summary.estimatedBudget, currency, 0)}!`,
+                      ` — Lalampas sa badyet nang ${fmtMoney(projectedSpent - summary.estimatedBudget, currency, 0)}!`,
+                    )
                   : projectedPct >= summary.warnPercent
-                    ? " — Triggers Near-Limit budget alert"
-                    : " — Still on track"}
+                    ? t(" — Triggers Near-Limit budget alert", " — Magti-trigger ng babalang Malapit sa Limit")
+                    : t(" — Still on track", " — Nasa tamang badyet pa rin")}
               </p>
             )}
           </div>
@@ -1466,7 +1549,12 @@ function ReceiptScannerSheet({
         <ErrorNote>{err}</ErrorNote>
 
         <PrimaryButton tone="gold" disabled={busy || scanning || items.length === 0} onClick={saveReceipt}>
-          {busy ? "Saving receipt…" : `Save Receipt & Update Budget (${fmtMoney(receiptTotal, currency, 2)})`}
+          {busy
+            ? t("Saving receipt…", "Sine-save ang resibo…")
+            : t(
+                `Save Receipt & Update Budget (${fmtMoney(receiptTotal, currency, 2)})`,
+                `I-save ang Resibo at Badyet (${fmtMoney(receiptTotal, currency, 2)})`,
+              )}
         </PrimaryButton>
       </div>
     </Sheet>
