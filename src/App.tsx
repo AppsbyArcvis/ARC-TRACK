@@ -95,7 +95,7 @@ function Welcome() {
     <div className="flex h-[100dvh] w-full flex-col overflow-y-auto overflow-x-hidden bg-bg text-fg">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-3.5 py-3.5 sm:flex-nowrap sm:px-6 sm:py-4">
         <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-          <Logo size={34} className="sm:h-[42px] sm:w-[42px]" />
+          <Logo size={32} className="sm:h-[42px] sm:w-[42px]" />
           <div>
             <p className="whitespace-nowrap text-[15px] font-bold leading-tight tracking-tight sm:text-[16px]">{settings.appName}</p>
             <p className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{settings.companyName}</p>
@@ -103,8 +103,12 @@ function Welcome() {
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <InstallAppButton compact className="sm:h-10" />
-          <LanguageSelect compact className="sm:hidden" />
-          <LanguageSelect className="hidden sm:inline-flex" />
+          <span className="inline-flex sm:hidden">
+            <LanguageSelect compact />
+          </span>
+          <span className="hidden sm:inline-flex">
+            <LanguageSelect />
+          </span>
           <ThemeToggle className="sm:h-10 sm:w-10" />
           <button
             type="button"
@@ -113,7 +117,7 @@ function Welcome() {
               setPinErr("");
               setAdminOpen(true);
             }}
-            className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 bg-hero px-3 text-[12.5px] font-semibold text-on-hero shadow-sm transition hover:brightness-110 sm:h-10 sm:px-4 sm:text-[13px]"
+            className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 bg-hero px-2.5 text-[12.5px] font-semibold text-on-hero shadow-sm transition hover:brightness-110 sm:h-10 sm:px-4 sm:text-[13px]"
           >
             <KeyRound size={14} className="shrink-0 text-gold sm:h-[15px] sm:w-[15px]" />
             <span className="sm:hidden">Admin</span>

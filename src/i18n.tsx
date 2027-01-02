@@ -85,8 +85,8 @@ export function LanguageSelect({
   const { lang, setLang } = useLang();
   return (
     <label
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 transition focus-within:border-gold ${
-        compact ? "h-9 text-[12px]" : "h-10 text-[13.5px]"
+      className={`inline-flex shrink-0 items-center rounded-xl border transition focus-within:border-gold ${
+        compact ? "h-9 gap-1 px-2 text-[12px]" : "h-10 gap-1.5 px-2.5 text-[13.5px]"
       } ${
         dark
           ? "border-on-hero/20 bg-on-hero/12 text-on-hero"
@@ -98,9 +98,9 @@ export function LanguageSelect({
         value={lang}
         onChange={(e) => setLang(e.target.value === "tl" ? "tl" : "en")}
         aria-label={lang === "tl" ? "Piliin ang wika" : "Select language"}
-        className={`cursor-pointer bg-transparent pr-1 font-semibold outline-none ${
-          dark ? "text-on-hero" : "text-fg"
-        }`}
+        className={`cursor-pointer bg-transparent font-semibold outline-none ${
+          compact ? "pr-0.5" : "pr-1"
+        } ${dark ? "text-on-hero" : "text-fg"}`}
       >
         <option value="en">{compact ? "EN" : "English"}</option>
         <option value="tl">{compact ? "TL" : "Tagalog"}</option>
